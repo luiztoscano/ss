@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendário de Aulas · Escola Eleva</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+  /* Identidade visual inspirada na Escola Eleva: laranja e âmbar, títulos com serifa,
+     botões em pílula com rótulos em maiúsculas espaçadas. Sem internet, as fontes caem
+     para Georgia / Arial e a aplicação continua funcionando. */
+  :root {
+    --eleva-orange: #f69324; --eleva-orange-dark: #df7d27; --eleva-amber: #fcb140;
+    --eleva-peach: #f3b687; --eleva-cream: #ffe0b2; --eleva-brown: #6c5e43; --eleva-gold: #b9994c;
+    --eleva-ink: #17181a;
+    --bg: #f7f7ff; --card: #fff; --text: #2f2f33; --muted: #6b6b75; --border: #e4e4ed;
+    --primary: var(--eleva-orange); --primary-dark: var(--eleva-orange-dark); --primary-soft: #fff4e6;
+    --danger: #c92a2a; --ok: #2b8a3e; --warn: #b8610f;
+    --radius: 12px; --shadow: 0 1px 2px rgba(23,24,26,.05), 0 6px 20px rgba(23,24,26,.05);
+    --font-body: 'Hanken Grotesk', Arial, sans-serif;
+    --font-head: 'Libre Baskerville', 'Baskervville', Georgia, 'Times New Roman', serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 var(--font-body); background: var(--bg); color: var(--text); }
+  h1, h2, h3 { margin: 0; }
+  h2 { font: 400 28px/1.25 var(--font-head); color: var(--text); letter-spacing: -.01em; }
+  h3 { font: 400 17px/1.3 var(--font-head); margin: 18px 0 8px; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--primary-dark); }
+  .muted { color: var(--muted); } small { color: var(--muted); }
+  ::selection { background: var(--eleva-cream); }
+
+  /* Header: faixa escura com a marca ESCOLA Eleva e a barra laranja em camadas */
+  header.top { position: sticky; top: 0; z-index: 10; background: var(--eleva-ink); color: #fff; }
+  header.top::after { content: ""; display: block; height: 4px; background: linear-gradient(90deg, var(--eleva-orange-dark) 0 40%, var(--eleva-orange) 40% 75%, var(--eleva-amber) 75%); }
+  .top-inner { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; gap: 22px; padding: 0 24px; }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 12px 0; white-space: nowrap; }
+  .brand-mark { width: 30px; height: 30px; flex: none; }
+  .brand-word { font-size: 21px; line-height: 1; letter-spacing: .01em; }
+  .brand-word .light { font-weight: 300; letter-spacing: .04em; }
+  .brand-word .bold { font-weight: 800; margin-left: 5px; }
+  .brand-app { border-left: 1px solid rgba(255,255,255,.25); padding-left: 12px; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--eleva-amber); line-height: 1.3; }
+  nav.tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1; justify-content: flex-end; }
+  nav.tabs button { background: none; border: 0; color: #cfcfd8; padding: 22px 11px 19px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; font-size: 14px; font-weight: 500; }
+  nav.tabs button:hover { color: #fff; }
+  nav.tabs button.on { color: #fff; border-bottom-color: var(--eleva-orange); }
+  header.top .btn { background: transparent; color: #fff; border-color: rgba(255,255,255,.45); }
+  header.top .btn:hover { background: var(--eleva-orange); border-color: var(--eleva-orange); }
+
+  #app { min-height: 100vh; display: flex; flex-direction: column; }
+  #app > main { flex: 1; width: 100%; }
+  .container { max-width: 1320px; margin: 0 auto; padding: 24px 24px 60px; }
+  .page-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .card h3 { margin-top: 0; }
+  .empty { text-align: center; padding: 44px; color: var(--muted); }
+  footer.foot { position: sticky; bottom: 0; z-index: 9; background: var(--eleva-ink); color: #a8a8b3; font-size: 13px; box-shadow: 0 -4px 16px rgba(23,24,26,.12); }
+  footer.foot div { max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer.foot strong { color: #fff; font-weight: 600; }
+
+  /* Botões em pílula, rótulos em maiúsculas espaçadas */
+  .btn { border: 1.5px solid #d9d9e3; background: #fff; border-radius: 999px; padding: 8px 18px; cursor: pointer; white-space: nowrap;
+    font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; transition: background .15s, border-color .15s, color .15s; }
+  .btn:hover { border-color: var(--eleva-orange); color: var(--eleva-orange-dark); }
+  .btn.primary { background: var(--eleva-orange); border-color: var(--eleva-orange); color: #fff; }
+  .btn.primary:hover { background: var(--eleva-orange-dark); border-color: var(--eleva-orange-dark); color: #fff; }
+  .btn.danger { color: var(--danger); border-color: #f1c6c6; }
+  .btn.danger:hover { background: #fff5f5; border-color: var(--danger); color: var(--danger); }
+  .btn.sm { padding: 5px 12px; font-size: 11px; }
+  .btn.ghost { border-style: dashed; background: transparent; }
+  .icon-btn { border: 0; background: none; cursor: pointer; font-size: 16px; padding: 4px 7px; border-radius: 8px; color: var(--muted); }
+  .icon-btn:hover { background: var(--primary-soft); color: var(--eleva-orange-dark); }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+  table.data { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  table.data th, table.data td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  table.data th { background: #fbfbfe; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .14em; color: var(--eleva-brown); }
+  table.data tbody tr:hover { background: #fffaf3; }
+  table.data tr:last-child td { border-bottom: 0; }
+  table.plain { border-collapse: collapse; width: 100%; }
+  table.plain th, table.plain td { padding: 6px; text-align: left; border-bottom: 1px solid var(--border); }
+  table.plain th { font-size: 11px; color: var(--eleva-brown); font-weight: 600; text-transform: uppercase; letter-spacing: .1em; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+  .field > label { font-weight: 600; font-size: 13px; }
+  .field .hint { font-size: 12px; color: var(--muted); }
+  input[type=text], input[type=number], input[type=date], input[type=time], select {
+    border: 1.5px solid var(--border); border-radius: 8px; padding: 7px 10px; background: #fff; min-width: 0;
+  }
+  input:focus, select:focus { outline: 3px solid var(--eleva-cream); border-color: var(--eleva-orange); }
+  input[type=checkbox], input[type=radio] { accent-color: var(--eleva-orange); }
+  input[type=color] { width: 44px; height: 34px; border: 1.5px solid var(--border); border-radius: 8px; padding: 2px; background: #fff; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 14px; }
+  label.check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 3px 12px; cursor: pointer; font-size: 13px; user-select: none; }
+  .chip:hover { border-color: var(--eleva-peach); }
+  .chip.on { background: var(--eleva-orange); border-color: var(--eleva-orange); color: #fff; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 10px; font-size: 12px; background: #f1f1f7; margin: 1px 3px 1px 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f1f1f7; color: var(--muted); letter-spacing: .02em; }
+  .badge.hard { background: #fde8e8; color: #a61e1e; }
+  .badge.soft { background: #fff1dc; color: #9a5208; }
+  .badge.limit { background: #f2ece0; color: var(--eleva-brown); }
+  .badge.ok { background: #e7f5ea; color: var(--ok); }
+  .badge.warn { background: #fff1dc; color: var(--warn); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(23,24,26,.55); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; z-index: 50; overflow-y: auto; }
+  .modal { background: #fff; border-radius: 20px; width: 100%; max-width: 640px; box-shadow: 0 24px 70px rgba(0,0,0,.3); display: flex; flex-direction: column; max-height: calc(100vh - 80px); overflow: hidden; }
+  .modal.lg { max-width: 900px; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); border-top: 4px solid var(--eleva-orange); }
+  .modal-head h2 { font-size: 20px; }
+  .modal-body { padding: 20px 24px; overflow-y: auto; }
+  .modal-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 24px; border-top: 1px solid var(--border); background: #fbfbfe; }
+
+  /* Regras (estilo Outlook) */
+  .rules { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: #fffbf5; margin-top: 10px; }
+  .rules-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .rules-head h3 { margin: 0 0 2px; }
+  .rule-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .rule-item { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--eleva-amber); border-radius: 10px; padding: 10px 12px; }
+  .rule-item.disabled { opacity: .55; border-left-color: var(--border); }
+  .rule-item input[type=checkbox] { margin-top: 4px; }
+  .rule-text { flex: 1; } .rule-text .muted { font-size: 13px; margin-top: 2px; }
+  .step { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+  .step-title { font: 400 16px var(--font-head); display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .step-n { width: 26px; height: 26px; border-radius: 50%; background: var(--eleva-orange); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 700 13px var(--font-body); }
+  .group { border: 1.5px dashed #e6cfae; border-radius: 10px; padding: 10px; background: #fffbf5; }
+  .group-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .or-sep, .and-sep { text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .2em; margin: 7px 0; }
+  .or-sep { color: var(--eleva-orange-dark); } .and-sep { color: var(--eleva-brown); }
+  .cond { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 9px; }
+  .cond-line { display: flex; gap: 6px; align-items: center; }
+  .cond-line select { flex: 1; }
+  .cond-value { margin-top: 8px; }
+  .action-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .radio-card { display: flex; gap: 9px; align-items: flex-start; border: 1.5px solid var(--border); border-radius: 10px; padding: 9px 11px; cursor: pointer; }
+  .radio-card:hover { border-color: var(--eleva-peach); }
+  .radio-card.on { border-color: var(--eleva-orange); background: var(--primary-soft); }
+  .radio-card small { display: block; }
+  .preview { background: var(--primary-soft); border-left: 4px solid var(--eleva-orange); padding: 11px 14px; border-radius: 8px; }
+  table.slot-grid { border-collapse: collapse; }
+  table.slot-grid th { font-size: 12px; color: var(--muted); padding: 2px 6px; font-weight: 600; }
+  table.slot-grid td { padding: 2px; }
+  table.slot-grid button { width: 52px; height: 25px; border: 1.5px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer; font-size: 11px; }
+  table.slot-grid button:hover { border-color: var(--eleva-peach); }
+  table.slot-grid button.on { background: var(--eleva-orange); border-color: var(--eleva-orange); color: #fff; }
+
+  /* Grade semanal */
+  .toolbar { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+  .toolbar .field { margin-bottom: 0; }
+  .seg { display: inline-flex; border: 1.5px solid var(--border); border-radius: 999px; overflow: hidden; background: #fff; padding: 2px; }
+  .seg button { border: 0; background: none; padding: 6px 16px; cursor: pointer; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .seg button.on { background: var(--eleva-orange); color: #fff; }
+  .tt-wrap { overflow-x: auto; }
+  table.timetable { border-collapse: separate; border-spacing: 5px; width: 100%; min-width: 720px; }
+  table.timetable thead th { font-size: 11px; color: var(--eleva-brown); font-weight: 700; padding: 4px; text-transform: uppercase; letter-spacing: .14em; }
+  table.timetable th.time { white-space: nowrap; text-align: right; width: 100px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  table.timetable td { height: 60px; padding: 0; vertical-align: top; }
+  .lesson { height: 100%; border-radius: 10px; padding: 7px 9px; cursor: pointer; border-left: 4px solid; position: relative; font-size: 13px; line-height: 1.25; transition: box-shadow .15s; }
+  .lesson:hover { box-shadow: 0 0 0 2px var(--eleva-peach); }
+  .lesson strong { display: block; font-weight: 700; } .lesson span { color: #55555e; font-size: 12px; }
+  .lesson .lock { position: absolute; right: 6px; top: 4px; font-size: 11px; }
+  .lesson.issue { box-shadow: 0 0 0 2px var(--danger); }
+  .lesson[draggable=true] { cursor: grab; }
+  .lesson[draggable=true]:active { cursor: grabbing; }
+  .lesson.dragging { opacity: .35; }
+  td.drop-ok > *, td.drop-bad > * { transition: background .1s, box-shadow .1s; }
+  td.drop-ok > .free-cell { border-color: #b9e2c3; background: #f6fbf7; color: #93cba0; }
+  td.drop-ok > .lesson { box-shadow: 0 0 0 2px #8fd19e; }
+  td.drop-bad > .free-cell { border-color: #f6d4d4; background: #fef8f8; color: #ecb4b4; }
+  td.drop-bad > .lesson { box-shadow: 0 0 0 2px #f0b4b4; opacity: .75; }
+  td.drop-over > * { box-shadow: 0 0 0 3px var(--eleva-orange) !important; opacity: 1 !important; }
+  .dnd-bar { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 8px 12px; margin-bottom: 8px; border-radius: 10px; background: #fbfbfe; border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+  .dnd-bar.ok { background: #e9f6ec; border-color: #bfe3c8; color: #1f6a31; }
+  .dnd-bar.bad { background: #fdecec; border-color: #f3c3c3; color: #9f1d1d; }
+  .dnd-bar.info { background: var(--primary-soft); border-color: var(--eleva-cream); color: #7a4510; }
+  .free-cell { height: 100%; border: 1.5px dashed #dcdce6; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #b9b9c4; cursor: pointer; }
+  .free-cell:hover { background: #fff; color: var(--eleva-orange); border-color: var(--eleva-orange); }
+  .free-cell.unavailable { background: repeating-linear-gradient(45deg, #f3f3f8, #f3f3f8 6px, #ebebf2 6px, #ebebf2 12px); cursor: default; font-size: 11px; }
+  .alert { border-radius: 10px; padding: 11px 14px; margin: 10px 0; }
+  .alert ul { margin: 6px 0 0; padding-left: 20px; }
+  .alert.ok { background: #e9f6ec; color: #1f6a31; }
+  .alert.warn { background: #fff3e2; color: #874505; }
+  .alert.error { background: #fdecec; color: #9f1d1d; }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; margin-top: 16px; }
+
+  /* Calendário anual */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+  .stat { border-top: 4px solid var(--eleva-orange); }
+  .stat:nth-child(2) { border-top-color: var(--eleva-amber); } .stat:nth-child(3) { border-top-color: var(--eleva-orange-dark); } .stat:nth-child(4) { border-top-color: var(--eleva-peach); }
+  .stat .v { font: 400 32px var(--font-head); color: var(--text); }
+  .stat .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
+  .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .month h4 { margin: 0 0 8px; font: 400 15px var(--font-head); }
+  .month table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  .month th { font-size: 10px; color: var(--muted); font-weight: 700; padding: 2px 0; }
+  .month td { padding: 1px; }
+  .day { height: 32px; border-radius: 7px; font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; line-height: 1.1; }
+  .day b { font-size: 12px; }
+  .day.school { background: #fff0dc; color: #5c3d0f; }
+  .day.school:hover { background: var(--eleva-cream); }
+  .day.school i { font-style: normal; font-size: 9px; color: #b0661c; }
+  .day.holiday { background: #fde2e1; color: #a61e1e; }
+  .day.off { color: #bdbdc8; }
+  .day.out { visibility: hidden; }
+  .day.sel { outline: 2px solid var(--eleva-orange-dark); }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 8px 0 12px; }
+  .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); border: 1px solid var(--border); }
+
+  pre.code { background: var(--eleva-ink); color: #f1e6d4; padding: 16px; border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.55; }
+  #toasts { position: fixed; bottom: 64px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
+  .toast { background: var(--eleva-ink); color: #fff; padding: 11px 16px; border-radius: 10px; box-shadow: var(--shadow); max-width: 420px; border-left: 4px solid var(--eleva-orange); }
+  .toast.error { background: var(--danger); border-left-color: #fff; }
+  #busy { position: fixed; inset: 0; background: rgba(247,247,255,.8); display: none; align-items: center; justify-content: center; z-index: 200; font: 400 20px var(--font-head); color: var(--eleva-orange-dark); }
+  #busy.on { display: flex; }
+  .drop-hint { position: fixed; inset: 0; border: 4px dashed var(--eleva-orange); background: rgba(246,147,36,.08); display: none; align-items: center; justify-content: center; font: 400 24px var(--font-head); color: var(--eleva-orange-dark); z-index: 150; pointer-events: none; }
+  .drop-hint.on { display: flex; }
+  @media (max-width: 1100px) { .brand-app { display: none; } }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr; } .action-options { grid-template-columns: 1fr; } .grid3, .grid2 { grid-template-columns: 1fr; } nav.tabs { justify-content: flex-start; } }
+  @media print { header.top, footer.foot, .toolbar, .btn, #toasts { display: none !important; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modals"></div>
+<div id="toasts"></div>
+<div id="busy">Gerando calendários…</div>
+<div class="drop-hint" id="drop-hint">Solte o arquivo JSON para importar</div>
+
+<!-- ============================================================
+     ENGINE: domain model, rule evaluation and timetable generation.
+     Pure JavaScript, no DOM access (testable outside the browser).
+     ============================================================ -->
+<script id="engine">
+const Engine = (() => {
+  'use strict';
+
+  const SCHEMA_VERSION = 1;
+
+  const WEEKDAYS = [
+    { id: 1, short: 'Seg', name: 'Segunda-feira' },
+    { id: 2, short: 'Ter', name: 'Terça-feira' },
+    { id: 3, short: 'Qua', name: 'Quarta-feira' },
+    { id: 4, short: 'Qui', name: 'Quinta-feira' },
+    { id: 5, short: 'Sex', name: 'Sexta-feira' },
+    { id: 6, short: 'Sáb', name: 'Sábado' },
+    { id: 7, short: 'Dom', name: 'Domingo' },
+  ];
+  const weekdayShort = id => (WEEKDAYS.find(w => w.id === Number(id)) || {}).short || '?';
+  const weekdayName = id => (WEEKDAYS.find(w => w.id === Number(id)) || {}).name || '?';
+
+  // Rule actions: "hard" constraints must hold, "soft" ones only change the score,
+  // "limit" constraints cap how many matching lessons a day may hold.
+  const ACTIONS = {
+    allowOnly: { kind: 'hard' },
+    block: { kind: 'hard' },
+    prefer: { kind: 'soft' },
+    avoid: { kind: 'soft' },
+    maxPerDay: { kind: 'limit' },
+    maxConsecutive: { kind: 'limit' },
+  };
+  const CONDITION_FIELDS = ['weekday', 'timeSlot', 'timeRange', 'slot', 'class', 'subject', 'teacher'];
+
+  const uid = (prefix = 'id') => `${prefix}-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+  const toMinutes = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const fromMinutes = n => `${String(Math.floor(n / 60) % 24).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  const sortTimeSlots = list => [...(list || [])].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+  const slotKey = (weekday, timeSlotId) => `${weekday}|${timeSlotId}`;
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function emptyData() {
+    return { schemaVersion: SCHEMA_VERSION, schoolYears: [], subjects: [], teachers: [], classes: [], calendars: [] };
+  }
+
+  function indexData(data) {
+    const byId = list => new Map((list || []).map(x => [x.id, x]));
+    return {
+      schoolYears: byId(data.schoolYears), subjects: byId(data.subjects),
+      teachers: byId(data.teachers), classes: byId(data.classes),
+    };
+  }
+
+  // ---------------------------------------------------------------- rules
+  // A rule (owned by a teacher, a subject or a class) has:
+  //   conditionGroups: [{ conditions: [...] }]  groups are OR-ed, conditions inside a group are AND-ed;
+  //                                             no group means "every lesson of the owner"
+  //   exceptions: [condition]                   if any matches, the rule does not match
+  //   action: { type, value?, weight? }
+  // A condition is { field, operator: 'in' | 'notIn', values: [...], from?, to? }.
+
+  function matchCondition(cond, ctx) {
+    const values = cond.values || [];
+    let hit;
+    switch (cond.field) {
+      case 'weekday': hit = values.map(Number).includes(ctx.weekday); break;
+      case 'timeSlot': hit = values.includes(ctx.timeSlot.start); break;
+      case 'timeRange': {
+        const s = toMinutes(ctx.timeSlot.start);
+        hit = s >= toMinutes(cond.from) && s < toMinutes(cond.to);
+        break;
+      }
+      case 'slot': hit = values.includes(`${ctx.weekday}@${ctx.timeSlot.start}`); break;
+      case 'class': hit = values.includes(ctx.classId); break;
+      case 'subject': hit = values.includes(ctx.subjectId); break;
+      case 'teacher': hit = values.includes(ctx.teacherId); break;
+      default: hit = false;
+    }
+    return cond.operator === 'notIn' ? !hit : hit;
+  }
+
+  function ruleMatches(rule, ctx) {
+    const groups = rule.conditionGroups || [];
+    const inScope = groups.length === 0 || groups.some(g => (g.conditions || []).every(c => matchCondition(c, ctx)));
+    if (!inScope) return false;
+    return !(rule.exceptions || []).some(c => matchCondition(c, ctx));
+  }
+
+  function rulesFor(idx, ctx) {
+    const out = [];
+    const add = (owner, ownerType) => {
+      if (!owner) return;
+      for (const rule of owner.rules || []) if (rule.enabled !== false) out.push({ rule, owner, ownerType });
+    };
+    add(ctx.teacherId ? idx.teachers.get(ctx.teacherId) : null, 'teacher');
+    add(idx.subjects.get(ctx.subjectId), 'subject');
+    add(idx.classes.get(ctx.classId), 'class');
+    return out;
+  }
+
+  // ---------------------------------------------------------------- state
+  // Working allocation: { id, classId, subjectId, teacherId, weekday, timeSlotId, locked }
+  function createState(data, schoolYear) {
+    const timeSlots = sortTimeSlots(schoolYear.timeSlots);
+    const weekdays = [...(schoolYear.weekdays || [])].map(Number).sort((a, b) => a - b);
+    const slots = [];
+    for (const weekday of weekdays) {
+      timeSlots.forEach((timeSlot, tsIndex) => slots.push({ key: slotKey(weekday, timeSlot.id), weekday, timeSlot, tsIndex }));
+    }
+    return {
+      data, idx: indexData(data), schoolYear, timeSlots, weekdays, slots,
+      timeSlotById: new Map(timeSlots.map(t => [t.id, t])),
+      classGrid: new Map(), teacherGrid: new Map(), teacherLoad: new Map(),
+    };
+  }
+  const gridOf = (map, id) => { let g = map.get(id); if (!g) { g = new Map(); map.set(id, g); } return g; };
+
+  function place(st, a) {
+    const k = slotKey(a.weekday, a.timeSlotId);
+    gridOf(st.classGrid, a.classId).set(k, a);
+    if (a.teacherId) {
+      gridOf(st.teacherGrid, a.teacherId).set(k, a);
+      st.teacherLoad.set(a.teacherId, (st.teacherLoad.get(a.teacherId) || 0) + 1);
+    }
+  }
+  function unplace(st, a) {
+    const k = slotKey(a.weekday, a.timeSlotId);
+    const cg = st.classGrid.get(a.classId);
+    if (cg && cg.get(k) === a) cg.delete(k);
+    if (a.teacherId) {
+      const tg = st.teacherGrid.get(a.teacherId);
+      if (tg && tg.get(k) === a) tg.delete(k);
+      st.teacherLoad.set(a.teacherId, (st.teacherLoad.get(a.teacherId) || 1) - 1);
+    }
+  }
+
+  const toWork = (cal, a) => ({
+    id: a.id, classId: cal.classId, subjectId: a.subjectId, teacherId: a.teacherId || null,
+    weekday: Number(a.slot && a.slot.weekday), timeSlotId: a.slot && a.slot.timeSlotId, locked: !!a.locked,
+  });
+  const ctxOf = (st, a) => ({
+    classId: a.classId, subjectId: a.subjectId, teacherId: a.teacherId,
+    weekday: a.weekday, timeSlot: st.timeSlotById.get(a.timeSlotId),
+  });
+
+  // State of a school year with every stored allocation placed (optionally minus some).
+  function buildState(data, schoolYearId, opts = {}) {
+    const sy = (data.schoolYears || []).find(s => s.id === schoolYearId);
+    if (!sy) return null;
+    const st = createState(data, sy);
+    const skip = new Set([opts.excludeAllocationId, ...(opts.excludeAllocationIds || [])].filter(Boolean));
+    for (const cal of data.calendars || []) {
+      if (cal.schoolYearId !== sy.id) continue;
+      for (const a of cal.allocations || []) {
+        if (skip.has(a.id)) continue;
+        const w = toWork(cal, a);
+        if (st.timeSlotById.has(w.timeSlotId)) place(st, w);
+      }
+    }
+    return st;
+  }
+
+  // Which time slots of ctx.weekday hold a lesson that is in the rule owner's scope and matches the rule.
+  function dayFlags(st, entry, ctx) {
+    const { rule, ownerType } = entry;
+    const grid = ownerType === 'teacher' ? st.teacherGrid.get(ctx.teacherId) : st.classGrid.get(ctx.classId);
+    return st.timeSlots.map(ts => {
+      if (ts.id === ctx.timeSlot.id) return ruleMatches(rule, ctx);
+      const a = grid && grid.get(slotKey(ctx.weekday, ts.id));
+      if (!a) return false;
+      if (ownerType === 'subject' && a.subjectId !== ctx.subjectId) return false;
+      return ruleMatches(rule, ctxOf(st, a));
+    });
+  }
+
+  const OWNER_NAMES = { teacher: 'Professor(a)', subject: 'Matéria', class: 'Turma' };
+
+  // Evaluates placing a lesson (ctx) on the current state.
+  // Returns { ok, hard: [{ code, reason, message }], preference, score }:
+  // preference sums the prefer/avoid rules; score adds built-in spreading heuristics.
+  function evaluate(st, ctx) {
+    const { idx } = st;
+    const hard = [];
+    let preference = 0;
+    const key = slotKey(ctx.weekday, ctx.timeSlot.id);
+    const nameOf = (m, id) => (m.get(id) || {}).name || id;
+    const teacher = ctx.teacherId ? idx.teachers.get(ctx.teacherId) : null;
+
+    const busyClass = st.classGrid.get(ctx.classId) && st.classGrid.get(ctx.classId).get(key);
+    if (busyClass) {
+      hard.push({ code: 'classBusy', reason: 'Horário já ocupado na turma',
+        message: `A turma já tem ${nameOf(idx.subjects, busyClass.subjectId)} neste horário` });
+    }
+    if (teacher) {
+      const busyT = st.teacherGrid.get(teacher.id) && st.teacherGrid.get(teacher.id).get(key);
+      if (busyT) {
+        hard.push({ code: 'teacherBusy', reason: `${teacher.name} já ocupado(a) em outra turma`,
+          message: `${teacher.name} já leciona para ${nameOf(idx.classes, busyT.classId)} neste horário` });
+      }
+      if (!(teacher.subjectIds || []).includes(ctx.subjectId)) {
+        const m = `${teacher.name} não está habilitado(a) para ${nameOf(idx.subjects, ctx.subjectId)}`;
+        hard.push({ code: 'notQualified', reason: m, message: m });
+      }
+      const max = Number(teacher.maxWeeklyLessons) || 0;
+      if (max > 0 && (st.teacherLoad.get(teacher.id) || 0) >= max) {
+        const m = `${teacher.name} atingiu a carga máxima de ${max} aulas/semana`;
+        hard.push({ code: 'teacherMaxWeekly', reason: m, message: m });
+      }
+    }
+
+    for (const entry of rulesFor(idx, ctx)) {
+      const { rule, owner, ownerType } = entry;
+      const type = rule.action && rule.action.type;
+      const label = `${OWNER_NAMES[ownerType]} ${owner.name}, regra "${rule.name || 'sem nome'}"`;
+      const fail = (code, what) => { const m = `${label}: ${what}`; hard.push({ code, reason: m, message: m }); };
+      if (type === 'block') {
+        if (ruleMatches(rule, ctx)) fail('ruleBlock', 'horário bloqueado');
+      } else if (type === 'allowOnly') {
+        if (!ruleMatches(rule, ctx)) fail('ruleAllowOnly', 'fora dos horários permitidos');
+      } else if (type === 'prefer' || type === 'avoid') {
+        if (ruleMatches(rule, ctx)) preference += (type === 'prefer' ? 1 : -1) * (Number(rule.action.weight) || 1);
+      } else if (type === 'maxPerDay' || type === 'maxConsecutive') {
+        if (!ruleMatches(rule, ctx)) continue;
+        const limit = Math.max(1, Number(rule.action.value) || 1);
+        const flags = dayFlags(st, entry, ctx);
+        if (type === 'maxPerDay') {
+          if (flags.filter(Boolean).length > limit) fail('ruleMaxPerDay', `excede ${limit} aula(s) no dia`);
+        } else {
+          const i = st.timeSlots.findIndex(t => t.id === ctx.timeSlot.id);
+          let run = 1;
+          for (let j = i - 1; j >= 0 && flags[j]; j--) run++;
+          for (let j = i + 1; j < flags.length && flags[j]; j++) run++;
+          if (run > limit) fail('ruleMaxConsecutive', `excede ${limit} aula(s) consecutiva(s)`);
+        }
+      }
+    }
+
+    // Built-in soft preferences: spread a subject over the week and balance the daily load of the class.
+    let score = preference;
+    const cg = st.classGrid.get(ctx.classId);
+    if (cg) {
+      let same = 0, dayLoad = 0;
+      for (const ts of st.timeSlots) {
+        if (ts.id === ctx.timeSlot.id) continue;
+        const a = cg.get(slotKey(ctx.weekday, ts.id));
+        if (!a) continue;
+        dayLoad++;
+        if (a.subjectId === ctx.subjectId) same++;
+      }
+      score -= same * 2 + dayLoad * 0.6;
+    }
+    return { ok: hard.length === 0, hard, preference, score };
+  }
+
+  // Evaluates moving a stored allocation of a class to another slot of the week.
+  // If that slot already holds a lesson of the same class, the two lessons swap places.
+  // Returns { kind: 'same' | 'move' | 'swap', ok, otherId, messages }.
+  function evaluateMove(data, schoolYearId, classId, allocationId, weekday, timeSlotId) {
+    const cal = (data.calendars || []).find(c => c.schoolYearId === schoolYearId && c.classId === classId);
+    const a = cal && (cal.allocations || []).find(x => x.id === allocationId);
+    if (!a) return { kind: 'same', ok: false, messages: ['Aula não encontrada'] };
+    weekday = Number(weekday);
+    if (Number(a.slot.weekday) === weekday && a.slot.timeSlotId === timeSlotId) return { kind: 'same', ok: true, messages: [] };
+    const other = cal.allocations.find(x => Number(x.slot.weekday) === weekday && x.slot.timeSlotId === timeSlotId);
+    const st = buildState(data, schoolYearId, { excludeAllocationIds: [a.id, other && other.id] });
+    if (!st || !st.timeSlotById.has(timeSlotId) || !st.weekdays.includes(weekday)) return { kind: 'move', ok: false, messages: ['Horário inexistente'] };
+    const subjectName = id => (st.idx.subjects.get(id) || {}).name || id;
+    const moved = { ...toWork(cal, a), weekday, timeSlotId };
+    const messages = evaluate(st, ctxOf(st, moved)).hard.map(v => v.message);
+    if (other) {
+      place(st, moved);
+      const swapped = { ...toWork(cal, other), weekday: Number(a.slot.weekday), timeSlotId: a.slot.timeSlotId };
+      if (st.timeSlotById.has(swapped.timeSlotId)) {
+        for (const v of evaluate(st, ctxOf(st, swapped)).hard) messages.push(`${subjectName(other.subjectId)}: ${v.message}`);
+      }
+      unplace(st, moved);
+    }
+    return { kind: other ? 'swap' : 'move', ok: messages.length === 0, otherId: other ? other.id : null, messages };
+  }
+
+  // ---------------------------------------------------------------- generation
+  function generate(data, opts = {}) {
+    const t0 = Date.now();
+    const sy = (data.schoolYears || []).find(s => s.id === opts.schoolYearId);
+    if (!sy) throw new Error('Ano letivo não encontrado.');
+    if (!(sy.timeSlots || []).length || !(sy.weekdays || []).length) throw new Error('O ano letivo não tem dias letivos ou horários.');
+    const targets = (data.classes || []).filter(c => c.schoolYearId === sy.id && (!opts.classIds || opts.classIds.includes(c.id)));
+    const targetIds = new Set(targets.map(c => c.id));
+    const keepLocked = opts.keepLocked !== false;
+    const budget = opts.budget != null ? opts.budget : 20000;
+    const restarts = opts.restarts != null ? opts.restarts : 30;
+    const rnd = mulberry32(opts.seed != null ? opts.seed : 12345);
+    const validTs = new Set((sy.timeSlots || []).map(t => t.id));
+    const validWd = new Set((sy.weekdays || []).map(Number));
+
+    const lockedWork = [];
+    if (keepLocked) {
+      for (const cal of data.calendars || []) {
+        if (cal.schoolYearId !== sy.id || !targetIds.has(cal.classId)) continue;
+        for (const a of cal.allocations || []) {
+          const w = toWork(cal, a);
+          if (a.locked && validTs.has(w.timeSlotId) && validWd.has(w.weekday)) lockedWork.push(w);
+        }
+      }
+    }
+    // Fresh state: other classes' calendars of the year stay fixed, plus locked lessons.
+    const fresh = () => {
+      const st = createState(data, sy);
+      for (const cal of data.calendars || []) {
+        if (cal.schoolYearId !== sy.id || targetIds.has(cal.classId)) continue;
+        for (const a of cal.allocations || []) {
+          const w = toWork(cal, a);
+          if (st.timeSlotById.has(w.timeSlotId)) place(st, w);
+        }
+      }
+      for (const a of lockedWork) place(st, a);
+      return st;
+    };
+    const empty = createState(data, sy);
+    const ctxFor = (req, teacherId, s) => ({ classId: req.classId, subjectId: req.subjectId, teacherId, weekday: s.weekday, timeSlot: s.timeSlot });
+
+    // Requirements still to place.
+    const reqs = [], impossible = [];
+    for (const cls of targets) {
+      for (const r of cls.requirements || []) {
+        const lockedFor = lockedWork.filter(a => a.classId === cls.id && a.subjectId === r.subjectId);
+        const remaining = (Number(r.weeklyLessons) || 0) - lockedFor.length;
+        if (remaining <= 0) continue;
+        const fixedTeacher = r.teacherId || (lockedFor.find(a => a.teacherId) || {}).teacherId || null;
+        let options = fixedTeacher ? [fixedTeacher]
+          : (data.teachers || []).filter(t => (t.subjectIds || []).includes(r.subjectId)).map(t => t.id);
+        const req = { classId: cls.id, subjectId: r.subjectId, remaining, fixedTeacher, options, staticSlots: {} };
+        let total = 0;
+        for (const tid of options) {
+          const n = empty.slots.filter(s => evaluate(empty, ctxFor(req, tid, s)).ok).length;
+          req.staticSlots[tid] = n;
+          total += n;
+        }
+        if (!fixedTeacher) {
+          // Prefer teachers that can cover every lesson of the requirement on their own.
+          const enough = options.filter(t => req.staticSlots[t] >= remaining);
+          options = (enough.length ? enough : options.filter(t => req.staticSlots[t] > 0));
+          req.options = options;
+        }
+        req.difficulty = total / remaining;
+        if (!options.length || total === 0) impossible.push(req); else reqs.push(req);
+      }
+    }
+    reqs.sort((a, b) => a.difficulty - b.difficulty || b.remaining - a.remaining);
+    const lessonsOf = list => list.flatMap(req => Array.from({ length: req.remaining }, (_, k) => ({ req, k })));
+
+    const candidates = (st, req, teacherId) => {
+      const out = [];
+      for (const s of st.slots) {
+        const ev = evaluate(st, ctxFor(req, teacherId, s));
+        if (ev.ok) out.push({ s, score: ev.score, rank: ev.score + rnd() * 0.5 });
+      }
+      return out.sort((a, b) => b.rank - a.rank);
+    };
+    const orderTeachers = (st, req) => [...req.options].sort((a, b) =>
+      ((st.teacherLoad.get(a) || 0) - (st.teacherLoad.get(b) || 0)) || (req.staticSlots[b] - req.staticSlots[a]));
+    const mkAlloc = (req, teacherId, c) => ({
+      id: uid('alloc'), classId: req.classId, subjectId: req.subjectId, teacherId,
+      weekday: c.s.weekday, timeSlotId: c.s.timeSlot.id, locked: false, score: c.score,
+    });
+
+    // 1) Depth-first search with backtracking, bounded by a step budget.
+    const dfs = (st, lessons) => {
+      let steps = 0;
+      const placed = [];
+      const teacherOf = new Map();
+      const rec = i => {
+        if (i === lessons.length) return true;
+        const { req } = lessons[i];
+        const preset = req.fixedTeacher || teacherOf.get(req);
+        for (const tid of preset ? [preset] : orderTeachers(st, req)) {
+          if (!preset) teacherOf.set(req, tid);
+          for (const c of candidates(st, req, tid)) {
+            if (++steps > budget) return false;
+            const a = mkAlloc(req, tid, c);
+            place(st, a); placed.push(a);
+            if (rec(i + 1)) return true;
+            unplace(st, a); placed.pop();
+            if (steps > budget) return false;
+          }
+          if (!preset) teacherOf.delete(req);
+        }
+        return false;
+      };
+      const ok = rec(0);
+      return { ok, placed, steps };
+    };
+
+    // 2) Greedy fallback with randomized restarts: places what it can, reports the rest.
+    const greedy = (st, lessons) => {
+      const placed = [], failed = [];
+      const teacherOf = new Map();
+      for (const lesson of lessons) {
+        const { req } = lesson;
+        const preset = req.fixedTeacher || teacherOf.get(req);
+        let best = null;
+        for (const tid of preset ? [preset] : orderTeachers(st, req)) {
+          const cands = candidates(st, req, tid);
+          if (!cands.length) continue;
+          if (!best || cands.length > best.n) best = { tid, c: cands[0], n: cands.length };
+          if (preset || cands.length >= req.remaining - lesson.k) break;
+        }
+        if (!best) { failed.push(lesson); continue; }
+        if (!preset) teacherOf.set(req, best.tid);
+        const a = mkAlloc(req, best.tid, best.c);
+        place(st, a); placed.push(a);
+      }
+      return { placed, failed };
+    };
+
+    let st = fresh();
+    const first = dfs(st, lessonsOf(reqs));
+    let placed, failed, method;
+    if (first.ok) {
+      placed = first.placed; failed = []; method = 'backtracking';
+    } else {
+      method = 'heuristic';
+      let best = null;
+      for (let r = 0; r < restarts; r++) {
+        const s2 = fresh();
+        const order = r === 0 ? reqs
+          : reqs.map(q => [q, q.difficulty * (0.5 + rnd())]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+        const g = greedy(s2, lessonsOf(order));
+        const sc = g.placed.reduce((s, a) => s + a.score, 0);
+        if (!best || g.failed.length < best.failed.length || (g.failed.length === best.failed.length && sc > best.sc)) {
+          best = { ...g, sc, st: s2 };
+        }
+        if (best.failed.length === 0) break;
+      }
+      placed = best.placed; failed = best.failed; st = best.st;
+    }
+
+    // Report lessons that could not be placed, with the most frequent blocking reasons.
+    const diagnose = req => {
+      if (!req.options.length) return ['Nenhum professor habilitado para esta matéria.'];
+      const tally = new Map();
+      for (const tid of req.options) {
+        for (const s of st.slots) {
+          for (const v of evaluate(st, ctxFor(req, tid, s)).hard) tally.set(v.reason, (tally.get(v.reason) || 0) + 1);
+        }
+      }
+      return [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, n]) => `${m} (${n}×)`);
+    };
+    const missingByReq = new Map();
+    for (const l of failed) missingByReq.set(l.req, (missingByReq.get(l.req) || 0) + 1);
+    for (const req of impossible) missingByReq.set(req, req.remaining);
+    const unplaced = [...missingByReq.entries()].map(([req, missing]) => ({
+      classId: req.classId, subjectId: req.subjectId, missing, reasons: diagnose(req),
+    }));
+
+    const now = new Date().toISOString();
+    const calendars = targets.map(cls => {
+      const existing = (data.calendars || []).find(c => c.schoolYearId === sy.id && c.classId === cls.id);
+      const allocs = [...lockedWork, ...placed].filter(a => a.classId === cls.id)
+        .sort((a, b) => a.weekday - b.weekday || toMinutes(st.timeSlotById.get(a.timeSlotId).start) - toMinutes(st.timeSlotById.get(b.timeSlotId).start));
+      return {
+        id: existing ? existing.id : uid('cal'), classId: cls.id, schoolYearId: sy.id, generatedAt: now,
+        allocations: allocs.map(a => ({
+          id: a.id || uid('alloc'), slot: { weekday: a.weekday, timeSlotId: a.timeSlotId },
+          subjectId: a.subjectId, teacherId: a.teacherId, locked: !!a.locked,
+        })),
+      };
+    });
+    return {
+      calendars,
+      report: {
+        method, steps: first.steps, durationMs: Date.now() - t0,
+        placedCount: placed.length, lockedCount: lockedWork.length,
+        score: Math.round(placed.reduce((s, a) => s + a.score, 0) * 10) / 10, unplaced,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- validation of stored calendars
+  function validateCalendars(data, schoolYearId) {
+    const sy = (data.schoolYears || []).find(s => s.id === schoolYearId);
+    const issues = [], coverage = [];
+    if (!sy) return { issues, coverage };
+    const st = createState(data, sy);
+    const works = [];
+    for (const cal of data.calendars || []) {
+      if (cal.schoolYearId !== sy.id) continue;
+      for (const a of cal.allocations || []) {
+        const w = toWork(cal, a);
+        if (!st.timeSlotById.has(w.timeSlotId) || !st.weekdays.includes(w.weekday)) {
+          issues.push({ classId: cal.classId, allocationId: a.id, weekday: w.weekday, timeSlotId: w.timeSlotId, messages: ['Horário inexistente no ano letivo'] });
+          continue;
+        }
+        place(st, w); works.push(w);
+      }
+    }
+    for (const w of works) {
+      unplace(st, w);
+      const messages = evaluate(st, ctxOf(st, w)).hard.map(v => v.message);
+      if (!w.teacherId) messages.push('Aula sem professor');
+      if (!st.idx.subjects.has(w.subjectId)) messages.push('Matéria inexistente');
+      if (messages.length) issues.push({ classId: w.classId, allocationId: w.id, weekday: w.weekday, timeSlotId: w.timeSlotId, messages });
+      place(st, w);
+    }
+    for (const cls of (data.classes || []).filter(c => c.schoolYearId === sy.id)) {
+      const mine = works.filter(w => w.classId === cls.id);
+      const seen = new Set();
+      for (const r of cls.requirements || []) {
+        seen.add(r.subjectId);
+        const list = mine.filter(w => w.subjectId === r.subjectId);
+        coverage.push({ classId: cls.id, subjectId: r.subjectId, required: Number(r.weeklyLessons) || 0, allocated: list.length,
+          teacherIds: [...new Set(list.map(w => w.teacherId).filter(Boolean))] });
+      }
+      for (const w of mine) {
+        if (seen.has(w.subjectId)) continue;
+        seen.add(w.subjectId);
+        const list = mine.filter(x => x.subjectId === w.subjectId);
+        coverage.push({ classId: cls.id, subjectId: w.subjectId, required: 0, allocated: list.length,
+          teacherIds: [...new Set(list.map(x => x.teacherId).filter(Boolean))] });
+      }
+    }
+    return { issues, coverage };
+  }
+
+  // ---------------------------------------------------------------- annual calendar
+  // Projects a weekly calendar over every day of the school year.
+  function expandCalendar(data, calendar) {
+    const sy = (data.schoolYears || []).find(s => s.id === calendar.schoolYearId);
+    const result = { days: [], totals: {}, totalLessons: 0, schoolDays: 0 };
+    if (!sy) return result;
+    const tsById = new Map((sy.timeSlots || []).map(t => [t.id, t]));
+    const weekdays = (sy.weekdays || []).map(Number);
+    const holidays = sy.holidays || [];
+    const holidayOn = d => holidays.find(h => h.date && d >= h.date && d <= (h.endDate || h.date));
+    const start = Date.parse(`${sy.startDate}T00:00:00Z`), end = Date.parse(`${sy.endDate}T00:00:00Z`);
+    if (isNaN(start) || isNaN(end) || end < start) return result;
+    const byWeekday = new Map();
+    for (const a of calendar.allocations || []) {
+      const ts = tsById.get(a.slot.timeSlotId);
+      if (!ts) continue;
+      const wd = Number(a.slot.weekday);
+      if (!byWeekday.has(wd)) byWeekday.set(wd, []);
+      byWeekday.get(wd).push({ ...a, timeSlot: ts });
+    }
+    for (const list of byWeekday.values()) list.sort((a, b) => toMinutes(a.timeSlot.start) - toMinutes(b.timeSlot.start));
+    for (let t = start; t <= end; t += 86400000) {
+      const d = new Date(t);
+      const date = d.toISOString().slice(0, 10);
+      const weekday = ((d.getUTCDay() + 6) % 7) + 1;
+      const holiday = holidayOn(date);
+      const isSchoolDay = weekdays.includes(weekday) && !holiday;
+      const lessons = isSchoolDay ? (byWeekday.get(weekday) || []) : [];
+      for (const l of lessons) result.totals[l.subjectId] = (result.totals[l.subjectId] || 0) + 1;
+      result.totalLessons += lessons.length;
+      if (isSchoolDay) result.schoolDays++;
+      result.days.push({ date, weekday, holiday: holiday ? (holiday.description || 'Feriado') : null, isSchoolDay, lessons });
+    }
+    return result;
+  }
+
+  // ---------------------------------------------------------------- import / export
+  function normalizeCondition(c) {
+    const field = CONDITION_FIELDS.includes(c && c.field) ? c.field : 'weekday';
+    const out = { field, operator: c && c.operator === 'notIn' ? 'notIn' : 'in' };
+    if (field === 'timeRange') { out.from = c.from || '00:00'; out.to = c.to || '23:59'; }
+    else out.values = Array.isArray(c && c.values) ? c.values.map(v => field === 'weekday' ? Number(v) : String(v)) : [];
+    return out;
+  }
+  function normalizeRules(rules) {
+    return (Array.isArray(rules) ? rules : []).filter(r => r && typeof r === 'object').map(r => {
+      const type = ACTIONS[r.action && r.action.type] ? r.action.type : 'block';
+      const action = { type };
+      if (ACTIONS[type].kind === 'limit') action.value = Math.max(1, Number(r.action.value) || 1);
+      if (ACTIONS[type].kind === 'soft') action.weight = Math.max(1, Number(r.action.weight) || 1);
+      return {
+        id: r.id || uid('rule'), name: String(r.name || ''), enabled: r.enabled !== false,
+        conditionGroups: (Array.isArray(r.conditionGroups) ? r.conditionGroups : [])
+          .map(g => ({ conditions: (Array.isArray(g && g.conditions) ? g.conditions : []).map(normalizeCondition) })),
+        exceptions: (Array.isArray(r.exceptions) ? r.exceptions : []).map(normalizeCondition),
+        action,
+      };
+    });
+  }
+
+  function normalizeData(raw) {
+    const errors = [], warnings = [];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { data: null, errors: ['O arquivo não contém um objeto JSON com os dados da escola.'], warnings };
+    }
+    if (Number(raw.schemaVersion) > SCHEMA_VERSION) warnings.push(`Arquivo gerado com versão de esquema mais nova (${raw.schemaVersion}).`);
+    const list = k => {
+      if (raw[k] == null) return [];
+      if (!Array.isArray(raw[k])) { errors.push(`"${k}" deve ser uma lista.`); return []; }
+      return raw[k].filter(x => x && typeof x === 'object');
+    };
+    const data = {
+      schemaVersion: SCHEMA_VERSION,
+      schoolYears: list('schoolYears').map(s => ({
+        id: String(s.id || uid('sy')), name: String(s.name || 'Ano letivo'),
+        startDate: s.startDate || '', endDate: s.endDate || '',
+        weekdays: (Array.isArray(s.weekdays) ? s.weekdays : [1, 2, 3, 4, 5]).map(Number).filter(n => n >= 1 && n <= 7),
+        timeSlots: sortTimeSlots((Array.isArray(s.timeSlots) ? s.timeSlots : []).map(t => ({ id: String(t.id || uid('ts')), start: t.start || '00:00', end: t.end || '00:00' }))),
+        holidays: (Array.isArray(s.holidays) ? s.holidays : []).map(h => ({ id: String(h.id || uid('hol')), date: h.date || '', endDate: h.endDate || '', description: h.description || '' })),
+      })),
+      subjects: list('subjects').map(s => ({ id: String(s.id || uid('subj')), name: String(s.name || 'Matéria'), color: s.color || '#4f7cff', rules: normalizeRules(s.rules) })),
+      teachers: list('teachers').map(t => ({
+        id: String(t.id || uid('teacher')), name: String(t.name || 'Professor(a)'),
+        subjectIds: (Array.isArray(t.subjectIds) ? t.subjectIds : []).map(String),
+        maxWeeklyLessons: t.maxWeeklyLessons ? Number(t.maxWeeklyLessons) : null,
+        rules: normalizeRules(t.rules),
+      })),
+      classes: list('classes').map(c => ({
+        id: String(c.id || uid('class')), name: String(c.name || 'Turma'), schoolYearId: c.schoolYearId || '',
+        requirements: (Array.isArray(c.requirements) ? c.requirements : []).filter(r => r && r.subjectId)
+          .map(r => ({ subjectId: String(r.subjectId), weeklyLessons: Math.max(0, Number(r.weeklyLessons) || 0), teacherId: r.teacherId || null })),
+        rules: normalizeRules(c.rules),
+      })),
+      calendars: list('calendars').map(cal => ({
+        id: String(cal.id || uid('cal')), classId: cal.classId || '', schoolYearId: cal.schoolYearId || '',
+        generatedAt: cal.generatedAt || null,
+        allocations: (Array.isArray(cal.allocations) ? cal.allocations : []).filter(a => a && a.slot).map(a => ({
+          id: String(a.id || uid('alloc')), slot: { weekday: Number(a.slot.weekday), timeSlotId: String(a.slot.timeSlotId) },
+          subjectId: a.subjectId || '', teacherId: a.teacherId || null, locked: !!a.locked,
+        })),
+      })),
+    };
+    // Referential integrity.
+    const idx = indexData(data);
+    for (const t of data.teachers) {
+      const bad = t.subjectIds.filter(id => !idx.subjects.has(id));
+      if (bad.length) { warnings.push(`Professor(a) "${t.name}": matérias inexistentes ignoradas (${bad.join(', ')}).`); t.subjectIds = t.subjectIds.filter(id => idx.subjects.has(id)); }
+    }
+    for (const c of data.classes) {
+      if (c.schoolYearId && !idx.schoolYears.has(c.schoolYearId)) warnings.push(`Turma "${c.name}": ano letivo "${c.schoolYearId}" não encontrado.`);
+      const bad = c.requirements.filter(r => !idx.subjects.has(r.subjectId));
+      if (bad.length) { warnings.push(`Turma "${c.name}": matérias inexistentes ignoradas.`); c.requirements = c.requirements.filter(r => idx.subjects.has(r.subjectId)); }
+      for (const r of c.requirements) if (r.teacherId && !idx.teachers.has(r.teacherId)) { warnings.push(`Turma "${c.name}": professor(a) "${r.teacherId}" não encontrado(a).`); r.teacherId = null; }
+    }
+    for (const cal of data.calendars) {
+      if (!idx.classes.has(cal.classId)) warnings.push(`Calendário "${cal.id}": turma "${cal.classId}" não encontrada.`);
+      if (!idx.schoolYears.has(cal.schoolYearId)) warnings.push(`Calendário "${cal.id}": ano letivo "${cal.schoolYearId}" não encontrado.`);
+    }
+    return { data, errors, warnings };
+  }
+
+  // Upserts every entity of `incoming` (by id) into a copy of `base`.
+  function mergeData(base, incoming) {
+    const out = JSON.parse(JSON.stringify(base));
+    for (const k of ['schoolYears', 'subjects', 'teachers', 'classes', 'calendars']) {
+      const map = new Map(out[k].map(x => [x.id, x]));
+      for (const item of incoming[k] || []) map.set(item.id, item);
+      out[k] = [...map.values()];
+    }
+    return out;
+  }
+
+  return {
+    SCHEMA_VERSION, WEEKDAYS, ACTIONS, CONDITION_FIELDS,
+    weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, slotKey,
+    emptyData, indexData, matchCondition, ruleMatches, createState, buildState, evaluate, evaluateMove,
+    generate, validateCalendars, expandCalendar, normalizeData, normalizeRules, mergeData,
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+</script>
+
+<!-- ============================================================
+     SAMPLE DATA (same model as the JSON import/export)
+     ============================================================ -->
+<script id="sample-data">
+const SAMPLE_DATA = {
+  schemaVersion: 1,
+  schoolYears: [{
+    id: 'sy-2027', name: 'Ano letivo 2027', startDate: '2027-02-01', endDate: '2027-12-10',
+    weekdays: [1, 2, 3, 4, 5],
+    timeSlots: [
+      { id: 'ts-1', start: '07:30', end: '08:20' }, { id: 'ts-2', start: '08:20', end: '09:10' },
+      { id: 'ts-3', start: '09:10', end: '10:00' }, { id: 'ts-4', start: '10:20', end: '11:10' },
+      { id: 'ts-5', start: '11:10', end: '12:00' }, { id: 'ts-6', start: '14:00', end: '14:50' },
+      { id: 'ts-7', start: '15:00', end: '15:50' }, { id: 'ts-8', start: '16:00', end: '16:50' },
+      { id: 'ts-9', start: '17:00', end: '17:50' },
+    ],
+    holidays: [
+      { id: 'hol-1', date: '2027-02-08', endDate: '2027-02-10', description: 'Carnaval' },
+      { id: 'hol-2', date: '2027-03-26', endDate: '', description: 'Sexta-feira Santa' },
+      { id: 'hol-3', date: '2027-04-21', endDate: '', description: 'Tiradentes' },
+      { id: 'hol-4', date: '2027-05-27', endDate: '2027-05-28', description: 'Corpus Christi (com ponte)' },
+      { id: 'hol-5', date: '2027-07-12', endDate: '2027-07-23', description: 'Recesso escolar de julho' },
+      { id: 'hol-6', date: '2027-09-07', endDate: '', description: 'Independência do Brasil' },
+      { id: 'hol-7', date: '2027-10-12', endDate: '', description: 'Nossa Senhora Aparecida' },
+      { id: 'hol-8', date: '2027-10-15', endDate: '', description: 'Dia do Professor' },
+      { id: 'hol-9', date: '2027-11-02', endDate: '', description: 'Finados' },
+      { id: 'hol-10', date: '2027-11-15', endDate: '', description: 'Proclamação da República' },
+    ],
+  }],
+  subjects: [
+    { id: 'subj-por', name: 'Português', color: '#e4572e', rules: [
+      { id: 'rule-por-1', name: 'Máximo de 2 aulas por dia', enabled: true, conditionGroups: [], exceptions: [], action: { type: 'maxPerDay', value: 2 } },
+    ] },
+    { id: 'subj-mat', name: 'Matemática', color: '#3b5bdb', rules: [
+      { id: 'rule-mat-1', name: 'Máximo de 2 aulas por dia', enabled: true, conditionGroups: [], exceptions: [], action: { type: 'maxPerDay', value: 2 } },
+      { id: 'rule-mat-2', name: 'Preferir o período da manhã', enabled: true,
+        conditionGroups: [{ conditions: [{ field: 'timeRange', operator: 'in', from: '07:00', to: '12:00' }] }], exceptions: [], action: { type: 'prefer', weight: 3 } },
+    ] },
+    { id: 'subj-cie', name: 'Ciências', color: '#2b9a66', rules: [] },
+    { id: 'subj-his', name: 'História', color: '#a0642a', rules: [] },
+    { id: 'subj-geo', name: 'Geografia', color: '#1098ad', rules: [] },
+    { id: 'subj-ing', name: 'Inglês', color: '#8e44ad', rules: [] },
+    { id: 'subj-art', name: 'Artes', color: '#f08c00', rules: [] },
+    { id: 'subj-edf', name: 'Educação Física', color: '#d6336c', rules: [
+      { id: 'rule-edf-1', name: 'Sem aulas no horário de sol forte', enabled: true,
+        conditionGroups: [{ conditions: [{ field: 'timeRange', operator: 'in', from: '11:00', to: '15:00' }] }], exceptions: [], action: { type: 'block' } },
+    ] },
+  ],
+  teachers: [
+    { id: 't-ana', name: 'Ana Souza', subjectIds: ['subj-por'], maxWeeklyLessons: 20, rules: [] },
+    { id: 't-bruno', name: 'Bruno Lima', subjectIds: ['subj-por', 'subj-his'], maxWeeklyLessons: null, rules: [] },
+    { id: 't-carlos', name: 'Carlos Pereira', subjectIds: ['subj-mat'], maxWeeklyLessons: null, rules: [
+      { id: 'rule-carlos-1', name: 'Não trabalha às sextas', enabled: true,
+        conditionGroups: [{ conditions: [{ field: 'weekday', operator: 'in', values: [5] }] }], exceptions: [], action: { type: 'block' } },
+    ] },
+    { id: 't-daniela', name: 'Daniela Rocha', subjectIds: ['subj-mat', 'subj-cie'], maxWeeklyLessons: null, rules: [
+      { id: 'rule-daniela-1', name: 'No máximo 3 aulas seguidas', enabled: true, conditionGroups: [], exceptions: [], action: { type: 'maxConsecutive', value: 3 } },
+    ] },
+    { id: 't-eduardo', name: 'Eduardo Alves', subjectIds: ['subj-cie'], maxWeeklyLessons: null, rules: [] },
+    { id: 't-fernanda', name: 'Fernanda Costa', subjectIds: ['subj-his', 'subj-geo'], maxWeeklyLessons: null, rules: [
+      { id: 'rule-fernanda-1', name: 'Somente manhãs, exceto quarta à tarde', enabled: true,
+        conditionGroups: [
+          { conditions: [{ field: 'timeRange', operator: 'in', from: '07:00', to: '12:00' }] },
+          { conditions: [{ field: 'weekday', operator: 'in', values: [3] }, { field: 'timeRange', operator: 'in', from: '14:00', to: '18:00' }] },
+        ], exceptions: [], action: { type: 'allowOnly' } },
+    ] },
+    { id: 't-maria', name: 'Maria Oliveira', subjectIds: ['subj-ing'], maxWeeklyLessons: null, rules: [
+      { id: 'rule-maria-1', name: 'Disponível só terça 15h e quinta 17h', enabled: true,
+        conditionGroups: [{ conditions: [{ field: 'slot', operator: 'in', values: ['2@15:00', '4@17:00'] }] }], exceptions: [], action: { type: 'allowOnly' } },
+    ] },
+    { id: 't-joao', name: 'João Santos', subjectIds: ['subj-ing', 'subj-art'], maxWeeklyLessons: null, rules: [] },
+    { id: 't-gabriela', name: 'Gabriela Martins', subjectIds: ['subj-art'], maxWeeklyLessons: null, rules: [] },
+    { id: 't-henrique', name: 'Henrique Dias', subjectIds: ['subj-edf'], maxWeeklyLessons: null, rules: [
+      { id: 'rule-henrique-1', name: 'Evitar segundas-feiras', enabled: true,
+        conditionGroups: [{ conditions: [{ field: 'weekday', operator: 'in', values: [1] }] }], exceptions: [], action: { type: 'avoid', weight: 2 } },
+    ] },
+  ],
+  classes: ['6º Ano A', '6º Ano B', '7º Ano A', '8º Ano A'].map((name, i) => ({
+    id: ['c-6a', 'c-6b', 'c-7a', 'c-8a'][i], name, schoolYearId: 'sy-2027',
+    requirements: [
+      { subjectId: 'subj-por', weeklyLessons: 5, teacherId: null },
+      { subjectId: 'subj-mat', weeklyLessons: 5, teacherId: null },
+      { subjectId: 'subj-cie', weeklyLessons: 3, teacherId: null },
+      { subjectId: 'subj-his', weeklyLessons: 2, teacherId: null },
+      { subjectId: 'subj-geo', weeklyLessons: 2, teacherId: null },
+      { subjectId: 'subj-ing', weeklyLessons: 2, teacherId: i === 0 ? 't-maria' : null },
+      { subjectId: 'subj-art', weeklyLessons: 1, teacherId: null },
+      { subjectId: 'subj-edf', weeklyLessons: 2, teacherId: null },
+    ],
+    rules: i === 1 ? [
+      { id: 'rule-6b-1', name: 'Saída antecipada às sextas', enabled: true,
+        conditionGroups: [{ conditions: [{ field: 'weekday', operator: 'in', values: [5] }, { field: 'timeRange', operator: 'in', from: '16:00', to: '18:00' }] }],
+        exceptions: [], action: { type: 'block' } },
+    ] : [],
+  })),
+  calendars: [],
+};
+</script>
+
+<!-- ============================================================
+     USER INTERFACE
+     ============================================================ -->
+<script id="app-ui">
+(() => {
+  'use strict';
+  const E = Engine;
+  const STORAGE_KEY = 'school-calendar.data.v1';
+
+  const ACTION_INFO = {
+    allowOnly: { label: 'Permitir aulas SOMENTE quando…', hint: 'Obrigatória: fora das condições a aula não pode ser alocada.' },
+    block: { label: 'Bloquear aulas quando…', hint: 'Obrigatória: nunca alocar quando as condições forem atendidas.' },
+    prefer: { label: 'Preferir alocar quando…', hint: 'Preferência: o gerador tenta atender, sem garantia.' },
+    avoid: { label: 'Evitar alocar quando…', hint: 'Preferência: o gerador tenta evitar, sem garantia.' },
+    maxPerDay: { label: 'Limitar aulas por dia', hint: 'Máximo de aulas no mesmo dia (contando só as que atendem às condições).' },
+    maxConsecutive: { label: 'Limitar aulas consecutivas', hint: 'Máximo de aulas seguidas no mesmo dia.' },
+  };
+  const KIND_BADGE = { hard: ['hard', 'obrigatória'], soft: ['soft', 'preferência'], limit: ['limit', 'limite'] };
+  const FIELD_LABELS = {
+    weekday: 'Dia da semana', timeSlot: 'Horário de início', timeRange: 'Faixa de horário',
+    slot: 'Dia e horário específicos', class: 'Turma', subject: 'Matéria', teacher: 'Professor(a)',
+  };
+  const OWNER_WORD = { teacher: 'deste(a) professor(a)', subject: 'desta matéria', class: 'desta turma' };
+
+  const RULE_TEMPLATES = [
+    { label: 'Disponível somente em dias/horários específicos', make: () => ({ name: 'Disponibilidade', action: { type: 'allowOnly' }, conditionGroups: [{ conditions: [cond('slot')] }] }) },
+    { label: 'Indisponível em alguns dias da semana', make: () => ({ name: 'Dias indisponíveis', action: { type: 'block' }, conditionGroups: [{ conditions: [cond('weekday')] }] }) },
+    { label: 'Indisponível em uma faixa de horário', make: () => ({ name: 'Faixa indisponível', action: { type: 'block' }, conditionGroups: [{ conditions: [cond('timeRange')] }] }) },
+    { label: 'Máximo de aulas por dia', make: () => ({ name: 'Máximo de aulas por dia', action: { type: 'maxPerDay', value: 2 }, conditionGroups: [] }) },
+    { label: 'Máximo de aulas consecutivas', make: () => ({ name: 'Máximo de aulas seguidas', action: { type: 'maxConsecutive', value: 2 }, conditionGroups: [] }) },
+    { label: 'Preferir uma faixa de horário', make: () => ({ name: 'Preferência de horário', action: { type: 'prefer', weight: 3 }, conditionGroups: [{ conditions: [{ ...cond('timeRange'), from: '07:00', to: '12:00' }] }] }) },
+    { label: 'Evitar alguns dias da semana', make: () => ({ name: 'Evitar dias', action: { type: 'avoid', weight: 3 }, conditionGroups: [{ conditions: [cond('weekday')] }] }) },
+    { label: 'Regra em branco', make: () => ({ name: '', action: { type: 'block' }, conditionGroups: [{ conditions: [cond('weekday')] }] }) },
+  ];
+
+  // ------------------------------------------------------------ state
+  let data = loadData();
+  const ui = {
+    tab: 'schoolYears', schoolYearId: null, calView: 'class', classId: null, teacherId: null,
+    keepLocked: true, report: null, annualClassId: null, annualDate: null, importMode: 'replace', importResult: null,
+  };
+  const modals = [];
+
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) { const r = E.normalizeData(JSON.parse(raw)); if (r.data) return r.data; }
+    } catch (e) { console.warn('Falha ao ler dados salvos', e); }
+    return E.emptyData();
+  }
+  function commit(message) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+    catch (e) { toast('Não foi possível salvar no navegador: ' + e.message, 'error'); }
+    render();
+    if (message) toast(message);
+  }
+
+  // ------------------------------------------------------------ helpers
+  function h(tag, props, ...children) {
+    const el = document.createElement(tag);
+    let value;
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; }
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k === 'value') value = v;
+      else if (k === 'checked' || k === 'selected' || k === 'disabled') el[k] = !!v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    const add = c => {
+      if (c == null || c === false) return;
+      if (Array.isArray(c)) c.forEach(add);
+      else el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    };
+    children.forEach(add);
+    if (value !== undefined) el.value = value;
+    return el;
+  }
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const byName = (a, b) => a.name.localeCompare(b.name, 'pt-BR');
+  const find = (list, id) => list.find(x => x.id === id);
+  const nameOf = (list, id) => (find(list, id) || {}).name || '—';
+  const fmtDate = s => s ? s.split('-').reverse().join('/') : '—';
+  const toggleIn = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
+  const upsert = (list, item) => { const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; else list.push(item); };
+  const tint = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c + '22' : '#eef1f7');
+  const cond = field => field === 'timeRange'
+    ? { field, operator: 'in', from: '07:00', to: '12:00' }
+    : { field, operator: 'in', values: [] };
+  const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  function btn(label, onclick, cls = '', title) { return h('button', { class: 'btn ' + cls, onclick, title }, label); }
+  function iconBtn(label, onclick, title) { return h('button', { class: 'icon-btn', onclick, title }, label); }
+  function field(label, control, hint) {
+    return h('div', { class: 'field' }, h('label', null, label), control, hint ? h('div', { class: 'hint' }, hint) : null);
+  }
+  function textInput(obj, key, attrs = {}) {
+    return h('input', { type: 'text', ...attrs, value: obj[key] == null ? '' : obj[key], oninput: e => { obj[key] = e.target.value; if (attrs.onedit) attrs.onedit(); } });
+  }
+  function numInput(obj, key, attrs = {}) {
+    return h('input', { type: 'number', ...attrs, value: obj[key] == null ? '' : obj[key],
+      oninput: e => { obj[key] = e.target.value === '' ? null : Number(e.target.value); if (attrs.onedit) attrs.onedit(); } });
+  }
+  function selectEl(options, value, onChange, attrs = {}) {
+    return h('select', { ...attrs, value: value == null ? '' : value, onchange: e => onChange(e.target.value) },
+      options.map(o => h('option', { value: o.value }, o.label)));
+  }
+  function chips(options, selected, onToggle) {
+    if (!options.length) return h('span', { class: 'muted' }, 'Nada cadastrado.');
+    return h('div', { class: 'chips' }, options.map(o => h('span', {
+      class: 'chip' + (selected.includes(o.value) ? ' on' : ''), onclick: () => onToggle(o.value),
+    }, o.color ? h('span', { class: 'dot', style: { background: o.color, marginRight: '5px' } }) : null, o.label)));
+  }
+  function subjectTag(id) {
+    const s = find(data.subjects, id);
+    return h('span', { class: 'tag' }, h('span', { class: 'dot', style: { background: s ? s.color : '#999' } }), s ? s.name : id);
+  }
+  // The selected tab already says where the user is: pages show only their actions, no title.
+  function pageActions(...buttons) {
+    const actions = buttons.filter(Boolean);
+    return actions.length ? h('div', { class: 'page-actions' }, actions) : null;
+  }
+  // School brand: layered chevrons + "ESCOLA Eleva" wordmark.
+  const BRAND_MARK = '<svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">' +
+    '<polygon points="2,6 10,6 20,16 10,26 2,26 12,16" fill="#fcb140"/>' +
+    '<polygon points="8,6 16,6 26,16 16,26 8,26 18,16" fill="#f69324" opacity=".95"/>' +
+    '<polygon points="14,6 20,6 30,16 20,26 14,26 24,16" fill="#df7d27"/></svg>';
+  function brand() {
+    const mark = h('span', { style: { display: 'inline-flex' } });
+    mark.innerHTML = BRAND_MARK;
+    return h('div', { class: 'brand' }, mark,
+      h('span', { class: 'brand-word' }, h('span', { class: 'light' }, 'ESCOLA'), h('span', { class: 'bold' }, 'Eleva')),
+      h('span', { class: 'brand-app' }, 'Calendário', h('br'), 'de aulas'));
+  }
+  function emptyState(msg, ...actions) { return h('div', { class: 'card empty' }, h('p', null, msg), h('div', { class: 'row', style: { justifyContent: 'center' } }, actions)); }
+
+  function toast(msg, type = '') {
+    const el = h('div', { class: 'toast ' + type }, msg);
+    document.getElementById('toasts').append(el);
+    setTimeout(() => el.remove(), type === 'error' ? 6000 : 3500);
+  }
+  function download(filename, obj) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: filename });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const today = () => new Date().toISOString().slice(0, 10);
+  const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+
+  function currentSchoolYear() {
+    let sy = find(data.schoolYears, ui.schoolYearId);
+    if (!sy) { sy = data.schoolYears[0] || null; ui.schoolYearId = sy ? sy.id : null; }
+    return sy;
+  }
+  const classesOf = sy => data.classes.filter(c => sy && c.schoolYearId === sy.id).sort(byName);
+  const calendarOf = (syId, classId) => data.calendars.find(c => c.schoolYearId === syId && c.classId === classId);
+  function schoolYearSelect() {
+    return selectEl(data.schoolYears.map(s => ({ value: s.id, label: s.name })), ui.schoolYearId, v => { ui.schoolYearId = v; ui.report = null; render(); });
+  }
+  function allStartTimes() {
+    const set = new Set();
+    data.schoolYears.forEach(sy => sy.timeSlots.forEach(t => set.add(t.start)));
+    if (!set.size) for (let hr = 7; hr <= 18; hr++) set.add(`${String(hr).padStart(2, '0')}:00`);
+    return [...set].sort((a, b) => E.toMinutes(a) - E.toMinutes(b));
+  }
+  function allWeekdays() {
+    const set = new Set();
+    data.schoolYears.forEach(sy => sy.weekdays.forEach(w => set.add(Number(w))));
+    return set.size ? [...set].sort((a, b) => a - b) : [1, 2, 3, 4, 5];
+  }
+
+  // ------------------------------------------------------------ modals
+  function openModal(m) { modals.push(m); renderModals(); }
+  function closeModal() { modals.pop(); renderModals(); }
+  function renderModals() {
+    const host = document.getElementById('modals');
+    const scroll = [...host.querySelectorAll('.modal-body')].map(b => b.scrollTop);
+    host.replaceChildren(...modals.map(m => h('div', { class: 'overlay' },
+      h('div', { class: 'modal ' + (m.size || '') },
+        h('div', { class: 'modal-head' }, h('h2', null, m.title), iconBtn('×', closeModal, 'Fechar')),
+        h('div', { class: 'modal-body' }, m.body()),
+        h('div', { class: 'modal-foot' }, m.footer ? m.footer() : btn('Fechar', closeModal))))));
+    host.querySelectorAll('.modal-body').forEach((b, i) => { if (scroll[i]) b.scrollTop = scroll[i]; });
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && modals.length) closeModal(); });
+
+  // ------------------------------------------------------------ layout
+  const TABS = [
+    ['schoolYears', 'Anos letivos'], ['subjects', 'Matérias'], ['teachers', 'Professores'], ['classes', 'Turmas'],
+    ['calendars', 'Grade semanal'], ['annual', 'Calendário anual'], ['data', 'Importar / Exportar'],
+  ];
+  const VIEWS = {
+    schoolYears: viewSchoolYears, subjects: viewSubjects, teachers: viewTeachers, classes: viewClasses,
+    calendars: viewCalendars, annual: viewAnnual, data: viewData,
+  };
+
+  function render() {
+    const y = window.scrollY;
+    document.getElementById('app').replaceChildren(
+      h('header', { class: 'top' }, h('div', { class: 'top-inner' },
+        brand(),
+        h('nav', { class: 'tabs' }, TABS.map(([id, label]) => h('button', { class: ui.tab === id ? 'on' : '', onclick: () => { ui.tab = id; history.replaceState(null, '', '#' + id); render(); window.scrollTo(0, 0); } }, label))),
+        btn('Exportar JSON', exportAll, 'sm'))),
+      h('main', { class: 'container' }, VIEWS[ui.tab]()),
+      h('footer', { class: 'foot' }, h('div', null,
+        h('span', null, h('strong', null, 'Escola Eleva São Paulo'), ' · Calendário de aulas'),
+        h('span', null, 'Dados salvos neste navegador · exporte em JSON para compartilhar'))));
+    renderModals();
+    window.scrollTo(0, y);
+  }
+
+  // ============================================================ SCHOOL YEARS
+  function viewSchoolYears() {
+    return h('section', null,
+      pageActions(
+        btn('+ Novo ano letivo', () => editSchoolYear(), 'primary')),
+      data.schoolYears.length ? h('div', { class: 'cards' }, data.schoolYears.map(sy => {
+        const nClasses = data.classes.filter(c => c.schoolYearId === sy.id).length;
+        return h('div', { class: 'card' },
+          h('h3', null, sy.name),
+          h('p', { class: 'muted', style: { margin: '0 0 8px' } }, `${fmtDate(sy.startDate)} a ${fmtDate(sy.endDate)}`),
+          h('div', null, h('strong', null, 'Dias: '), sy.weekdays.map(E.weekdayShort).join(', ')),
+          h('div', null, h('strong', null, 'Horários: '), sy.timeSlots.map(t => t.start).join(' · ')),
+          h('div', null, h('strong', null, 'Slots por semana: '), sy.weekdays.length * sy.timeSlots.length),
+          h('div', null, h('strong', null, 'Feriados/recessos: '), sy.holidays.length, ' · ', h('strong', null, 'Turmas: '), nClasses),
+          h('div', { class: 'actions', style: { marginTop: '12px' } },
+            btn('Duplicar', () => { const c = clone(sy); c.id = E.uid('sy'); c.name += ' (cópia)'; data.schoolYears.push(c); commit('Ano letivo duplicado'); }, 'sm'),
+            btn('Excluir', () => deleteSchoolYear(sy), 'sm danger'),
+            btn('Editar', () => editSchoolYear(sy), 'sm primary')));
+      })) : emptyState('Nenhum ano letivo cadastrado.', btn('+ Novo ano letivo', () => editSchoolYear(), 'primary'), btn('Carregar dados de exemplo', loadSample)));
+  }
+
+  function deleteSchoolYear(sy) {
+    const n = data.classes.filter(c => c.schoolYearId === sy.id).length;
+    if (!confirm(`Excluir "${sy.name}"?${n ? ` As ${n} turma(s) deste ano ficarão sem ano letivo e` : ' Os'} calendários deste ano serão removidos.`)) return;
+    data.schoolYears = data.schoolYears.filter(s => s.id !== sy.id);
+    data.calendars = data.calendars.filter(c => c.schoolYearId !== sy.id);
+    data.classes.forEach(c => { if (c.schoolYearId === sy.id) c.schoolYearId = ''; });
+    commit('Ano letivo excluído');
+  }
+
+  function editSchoolYear(existing) {
+    const y = new Date().getFullYear() + 1;
+    const d = existing ? clone(existing) : {
+      id: E.uid('sy'), name: `Ano letivo ${y}`, startDate: `${y}-02-01`, endDate: `${y}-12-15`, weekdays: [1, 2, 3, 4, 5],
+      timeSlots: ['07:30', '08:20', '09:10', '10:20', '11:10'].map((s, i) => ({ id: E.uid('ts'), start: s, end: E.fromMinutes(E.toMinutes(s) + 50) })),
+      holidays: [],
+    };
+    const gen = { start: '07:30', duration: 50, gap: 0, count: 6 };
+    openModal({
+      title: existing ? 'Editar ano letivo' : 'Novo ano letivo', size: 'lg',
+      body: () => h('div', null,
+        h('div', { class: 'grid3' },
+          field('Nome', textInput(d, 'name')),
+          field('Início', h('input', { type: 'date', value: d.startDate, oninput: e => { d.startDate = e.target.value; } })),
+          field('Término', h('input', { type: 'date', value: d.endDate, oninput: e => { d.endDate = e.target.value; } }))),
+        field('Dias letivos da semana', chips(E.WEEKDAYS.map(w => ({ value: w.id, label: w.short })), d.weekdays,
+          v => { toggleIn(d.weekdays, v); d.weekdays.sort((a, b) => a - b); renderModals(); })),
+        h('h3', null, 'Grade diária de horários (slots)'),
+        h('p', { class: 'muted', style: { marginTop: 0 } }, 'Cada horário, combinado com um dia letivo, forma um slot da grade semanal.'),
+        h('table', { class: 'plain' },
+          h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Início'), h('th', null, 'Término'), h('th', null, ''))),
+          h('tbody', null, d.timeSlots.map((t, i) => h('tr', null,
+            h('td', null, `${i + 1}º`),
+            h('td', null, h('input', { type: 'time', value: t.start, oninput: e => { t.start = e.target.value; } })),
+            h('td', null, h('input', { type: 'time', value: t.end, oninput: e => { t.end = e.target.value; } })),
+            h('td', null, iconBtn('×', () => { d.timeSlots.splice(i, 1); renderModals(); }, 'Remover horário')))))),
+        h('div', { class: 'row', style: { marginTop: '8px' } },
+          btn('+ Horário', () => {
+            const last = d.timeSlots[d.timeSlots.length - 1];
+            const start = last ? last.end : '07:30';
+            d.timeSlots.push({ id: E.uid('ts'), start, end: E.fromMinutes(E.toMinutes(start) + 50) }); renderModals();
+          }, 'sm'),
+          h('span', { class: 'spacer' }),
+          h('span', { class: 'muted' }, 'Gerar sequência:'),
+          h('input', { type: 'time', value: gen.start, oninput: e => { gen.start = e.target.value; }, title: 'Primeiro horário' }),
+          numInput(gen, 'count', { min: 1, max: 20, style: { width: '64px' }, title: 'Quantidade de aulas' }), h('span', { class: 'muted' }, 'aulas de'),
+          numInput(gen, 'duration', { min: 5, style: { width: '64px' }, title: 'Duração (min)' }), h('span', { class: 'muted' }, 'min, intervalo'),
+          numInput(gen, 'gap', { min: 0, style: { width: '64px' }, title: 'Intervalo entre aulas (min)' }), h('span', { class: 'muted' }, 'min'),
+          btn('Gerar', () => {
+            if (d.timeSlots.length && !confirm('Substituir os horários atuais pela sequência?')) return;
+            let m = E.toMinutes(gen.start);
+            d.timeSlots = Array.from({ length: gen.count || 1 }, () => {
+              const t = { id: E.uid('ts'), start: E.fromMinutes(m), end: E.fromMinutes(m + (gen.duration || 50)) };
+              m += (gen.duration || 50) + (gen.gap || 0);
+              return t;
+            });
+            renderModals();
+          }, 'sm')),
+        h('h3', null, 'Feriados e recessos'),
+        d.holidays.length ? h('table', { class: 'plain' },
+          h('thead', null, h('tr', null, h('th', null, 'Data'), h('th', null, 'Até (opcional)'), h('th', null, 'Descrição'), h('th', null, ''))),
+          h('tbody', null, d.holidays.map((ho, i) => h('tr', null,
+            h('td', null, h('input', { type: 'date', value: ho.date, oninput: e => { ho.date = e.target.value; } })),
+            h('td', null, h('input', { type: 'date', value: ho.endDate, oninput: e => { ho.endDate = e.target.value; } })),
+            h('td', null, textInput(ho, 'description', { style: { width: '100%' } })),
+            h('td', null, iconBtn('×', () => { d.holidays.splice(i, 1); renderModals(); }, 'Remover')))))) : h('p', { class: 'muted' }, 'Nenhum feriado cadastrado.'),
+        btn('+ Feriado / recesso', () => { d.holidays.push({ id: E.uid('hol'), date: '', endDate: '', description: '' }); renderModals(); }, 'sm')),
+      footer: () => [btn('Cancelar', closeModal), btn('Salvar', save, 'primary')],
+    });
+    function save() {
+      if (!d.name.trim()) return toast('Informe o nome do ano letivo.', 'error');
+      if (!d.startDate || !d.endDate || d.endDate < d.startDate) return toast('Verifique as datas de início e término.', 'error');
+      if (!d.weekdays.length) return toast('Selecione ao menos um dia letivo.', 'error');
+      if (!d.timeSlots.length) return toast('Cadastre ao menos um horário.', 'error');
+      if (d.timeSlots.some(t => !t.start || !t.end || E.toMinutes(t.end) <= E.toMinutes(t.start))) return toast('Há horários com término antes do início.', 'error');
+      d.timeSlots = E.sortTimeSlots(d.timeSlots);
+      d.holidays = d.holidays.filter(ho => ho.date);
+      const validTs = new Set(d.timeSlots.map(t => t.id));
+      let orphans = 0;
+      data.calendars.filter(c => c.schoolYearId === d.id).forEach(c => c.allocations.forEach(a => {
+        if (!validTs.has(a.slot.timeSlotId) || !d.weekdays.includes(Number(a.slot.weekday))) orphans++;
+      }));
+      if (orphans && !confirm(`${orphans} aula(s) alocada(s) ficam fora da nova grade e serão removidas. Continuar?`)) return;
+      data.calendars.filter(c => c.schoolYearId === d.id).forEach(c => {
+        c.allocations = c.allocations.filter(a => validTs.has(a.slot.timeSlotId) && d.weekdays.includes(Number(a.slot.weekday)));
+      });
+      upsert(data.schoolYears, d);
+      closeModal(); commit('Ano letivo salvo');
+    }
+  }
+
+  // ============================================================ SUBJECTS
+  function viewSubjects() {
+    const list = [...data.subjects].sort(byName);
+    return h('section', null,
+      pageActions(
+        btn('+ Nova matéria', () => editSubject(), 'primary')),
+      list.length ? h('table', { class: 'data' },
+        h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Professores habilitados'), h('th', null, 'Aulas/semana (todas as turmas)'), h('th', null, 'Regras'), h('th', null, ''))),
+        h('tbody', null, list.map(s => {
+          const teachers = data.teachers.filter(t => t.subjectIds.includes(s.id)).sort(byName);
+          const demand = data.classes.reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
+          return h('tr', null,
+            h('td', null, subjectTag(s.id)),
+            h('td', null, teachers.length ? teachers.map(t => t.name).join(', ') : h('span', { class: 'badge warn' }, 'nenhum')),
+            h('td', null, demand),
+            h('td', null, rulesBadge(s.rules)),
+            h('td', null, h('div', { class: 'actions' }, btn('Excluir', () => deleteSubject(s), 'sm danger'), btn('Editar', () => editSubject(s), 'sm'))));
+        }))) : emptyState('Nenhuma matéria cadastrada.', btn('+ Nova matéria', () => editSubject(), 'primary')));
+  }
+  function rulesBadge(rules) {
+    const active = rules.filter(r => r.enabled !== false).length;
+    return rules.length ? h('span', { class: 'badge' }, `${active}/${rules.length} ativa(s)`) : h('span', { class: 'muted' }, '—');
+  }
+  function deleteSubject(s) {
+    if (!confirm(`Excluir a matéria "${s.name}"? Ela será removida das turmas, dos professores e dos calendários.`)) return;
+    data.subjects = data.subjects.filter(x => x.id !== s.id);
+    data.teachers.forEach(t => { t.subjectIds = t.subjectIds.filter(id => id !== s.id); });
+    data.classes.forEach(c => { c.requirements = c.requirements.filter(r => r.subjectId !== s.id); });
+    data.calendars.forEach(c => { c.allocations = c.allocations.filter(a => a.subjectId !== s.id); });
+    commit('Matéria excluída');
+  }
+  const PALETTE = ['#f69324', '#3b6fb6', '#2b9a66', '#6c5e43', '#1098ad', '#8e44ad', '#fcb140', '#d6336c', '#5c940d', '#df7d27'];
+  function editSubject(existing) {
+    const d = existing ? clone(existing) : { id: E.uid('subj'), name: '', color: PALETTE[data.subjects.length % PALETTE.length], rules: [] };
+    openModal({
+      title: existing ? `Matéria: ${existing.name}` : 'Nova matéria', size: 'lg',
+      body: () => h('div', null,
+        h('div', { class: 'row', style: { alignItems: 'flex-end' } },
+          h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Matemática', style: { width: '100%' } }))),
+          field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } }))),
+        rulesEditor(d.rules, 'subject')),
+      footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
+        if (!d.name.trim()) return toast('Informe o nome da matéria.', 'error');
+        upsert(data.subjects, d); closeModal(); commit('Matéria salva');
+      }, 'primary')],
+    });
+  }
+
+  // ============================================================ TEACHERS
+  function teacherLoad(tid, syId) {
+    return data.calendars.filter(c => !syId || c.schoolYearId === syId).reduce((n, c) => n + c.allocations.filter(a => a.teacherId === tid).length, 0);
+  }
+  function viewTeachers() {
+    const list = [...data.teachers].sort(byName);
+    const sy = currentSchoolYear();
+    return h('section', null,
+      pageActions(
+        btn('+ Novo(a) professor(a)', () => editTeacher(), 'primary')),
+      list.length ? h('table', { class: 'data' },
+        h('thead', null, h('tr', null, h('th', null, 'Nome'), h('th', null, 'Matérias'), h('th', null, 'Carga máx./semana'),
+          h('th', null, sy ? `Aulas alocadas (${sy.name})` : 'Aulas alocadas'), h('th', null, 'Regras'), h('th', null, ''))),
+        h('tbody', null, list.map(t => h('tr', null,
+          h('td', null, h('strong', null, t.name)),
+          h('td', null, t.subjectIds.length ? t.subjectIds.map(subjectTag) : h('span', { class: 'badge warn' }, 'nenhuma')),
+          h('td', null, t.maxWeeklyLessons || '—'),
+          h('td', null, sy ? teacherLoad(t.id, sy.id) : '—'),
+          h('td', null, rulesBadge(t.rules)),
+          h('td', null, h('div', { class: 'actions' },
+            btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'teacher'; ui.teacherId = t.id; render(); }, 'sm'),
+            btn('Excluir', () => deleteTeacher(t), 'sm danger'), btn('Editar', () => editTeacher(t), 'sm'))))))) :
+        emptyState('Nenhum(a) professor(a) cadastrado(a).', btn('+ Novo(a) professor(a)', () => editTeacher(), 'primary')));
+  }
+  function deleteTeacher(t) {
+    const n = teacherLoad(t.id);
+    if (!confirm(`Excluir "${t.name}"?${n ? ` ${n} aula(s) alocada(s) ficarão sem professor.` : ''}`)) return;
+    data.teachers = data.teachers.filter(x => x.id !== t.id);
+    data.classes.forEach(c => c.requirements.forEach(r => { if (r.teacherId === t.id) r.teacherId = null; }));
+    data.calendars.forEach(c => c.allocations.forEach(a => { if (a.teacherId === t.id) a.teacherId = null; }));
+    commit('Professor(a) excluído(a)');
+  }
+  function editTeacher(existing) {
+    const d = existing ? clone(existing) : { id: E.uid('teacher'), name: '', subjectIds: [], maxWeeklyLessons: null, rules: [] };
+    openModal({
+      title: existing ? `Professor(a): ${existing.name}` : 'Novo(a) professor(a)', size: 'lg',
+      body: () => h('div', null,
+        h('div', { class: 'grid2' },
+          field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Maria Oliveira' })),
+          field('Carga máxima semanal (aulas)', numInput(d, 'maxWeeklyLessons', { min: 0, placeholder: 'sem limite' }))),
+        field('Matérias que pode lecionar', chips([...data.subjects].sort(byName).map(s => ({ value: s.id, label: s.name, color: s.color })), d.subjectIds,
+          v => { toggleIn(d.subjectIds, v); renderModals(); })),
+        rulesEditor(d.rules, 'teacher')),
+      footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
+        if (!d.name.trim()) return toast('Informe o nome.', 'error');
+        if (!d.maxWeeklyLessons) d.maxWeeklyLessons = null;
+        upsert(data.teachers, d); closeModal(); commit('Professor(a) salvo(a)');
+      }, 'primary')],
+    });
+  }
+
+  // ============================================================ CLASSES
+  function viewClasses() {
+    const list = [...data.classes].sort(byName);
+    return h('section', null,
+      pageActions(
+        btn('+ Nova turma', () => editClass(), 'primary')),
+      list.length ? h('table', { class: 'data' },
+        h('thead', null, h('tr', null, h('th', null, 'Turma'), h('th', null, 'Ano letivo'), h('th', null, 'Matérias'),
+          h('th', null, 'Aulas/semana'), h('th', null, 'Regras'), h('th', null, 'Calendário'), h('th', null, ''))),
+        h('tbody', null, list.map(c => {
+          const sy = find(data.schoolYears, c.schoolYearId);
+          const need = c.requirements.reduce((n, r) => n + r.weeklyLessons, 0);
+          const capacity = sy ? sy.weekdays.length * sy.timeSlots.length : 0;
+          const cal = sy && calendarOf(sy.id, c.id);
+          return h('tr', null,
+            h('td', null, h('strong', null, c.name)),
+            h('td', null, sy ? sy.name : h('span', { class: 'badge warn' }, 'sem ano letivo')),
+            h('td', null, c.requirements.map(r => subjectTag(r.subjectId))),
+            h('td', null, h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok') }, `${need} / ${capacity} slots`)),
+            h('td', null, rulesBadge(c.rules)),
+            h('td', null, cal && cal.allocations.length ? h('span', { class: 'badge ok' }, plural(cal.allocations.length, 'aula', 'aulas')) : h('span', { class: 'muted' }, 'não gerado')),
+            h('td', null, h('div', { class: 'actions' },
+              cal ? btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'class'; ui.classId = c.id; ui.schoolYearId = sy.id; render(); }, 'sm') : null,
+              btn('Excluir', () => deleteClass(c), 'sm danger'), btn('Editar', () => editClass(c), 'sm'))));
+        }))) : emptyState('Nenhuma turma cadastrada.', btn('+ Nova turma', () => editClass(), 'primary')));
+  }
+  function deleteClass(c) {
+    if (!confirm(`Excluir a turma "${c.name}" e seus calendários?`)) return;
+    data.classes = data.classes.filter(x => x.id !== c.id);
+    data.calendars = data.calendars.filter(x => x.classId !== c.id);
+    commit('Turma excluída');
+  }
+  function editClass(existing) {
+    const d = existing ? clone(existing) : { id: E.uid('class'), name: '', schoolYearId: (currentSchoolYear() || {}).id || '', requirements: [], rules: [] };
+    openModal({
+      title: existing ? `Turma: ${existing.name}` : 'Nova turma', size: 'lg',
+      body: () => {
+        const sy = find(data.schoolYears, d.schoolYearId);
+        const need = d.requirements.reduce((n, r) => n + (Number(r.weeklyLessons) || 0), 0);
+        const capacity = sy ? sy.weekdays.length * sy.timeSlots.length : 0;
+        const used = new Set(d.requirements.map(r => r.subjectId));
+        return h('div', null,
+          h('div', { class: 'grid2' },
+            field('Nome', textInput(d, 'name', { placeholder: 'Ex.: 6º Ano A' })),
+            field('Ano letivo', selectEl([{ value: '', label: '— selecione —' }, ...data.schoolYears.map(s => ({ value: s.id, label: s.name }))], d.schoolYearId, v => { d.schoolYearId = v; renderModals(); }))),
+          h('h3', null, 'Matérias e carga semanal'),
+          h('table', { class: 'plain' },
+            h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Aulas/semana'), h('th', null, 'Professor(a)'), h('th', null, ''))),
+            h('tbody', null, d.requirements.map((r, i) => h('tr', null,
+              h('td', null, selectEl(data.subjects.filter(s => s.id === r.subjectId || !used.has(s.id)).sort(byName).map(s => ({ value: s.id, label: s.name })), r.subjectId,
+                v => { r.subjectId = v; r.teacherId = null; renderModals(); })),
+              h('td', null, numInput(r, 'weeklyLessons', { min: 0, max: 40, style: { width: '80px' } })),
+              h('td', null, selectEl([{ value: '', label: 'Automático (o gerador escolhe)' },
+                ...data.teachers.filter(t => t.subjectIds.includes(r.subjectId)).sort(byName).map(t => ({ value: t.id, label: t.name }))],
+              r.teacherId, v => { r.teacherId = v || null; })),
+              h('td', null, iconBtn('×', () => { d.requirements.splice(i, 1); renderModals(); }, 'Remover')))))),
+          h('div', { class: 'row', style: { marginTop: '8px' } },
+            btn('+ Matéria', () => {
+              const s = data.subjects.find(x => !used.has(x.id));
+              if (!s) return toast('Todas as matérias já foram adicionadas.', 'error');
+              d.requirements.push({ subjectId: s.id, weeklyLessons: 2, teacherId: null }); renderModals();
+            }, 'sm'),
+            btn('+ Todas as matérias', () => {
+              data.subjects.filter(s => !used.has(s.id)).forEach(s => d.requirements.push({ subjectId: s.id, weeklyLessons: 2, teacherId: null })); renderModals();
+            }, 'sm ghost'),
+            h('span', { class: 'spacer' }),
+            sy ? h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok') }, `${need} aulas para ${capacity} slots semanais`) : null),
+          rulesEditor(d.rules, 'class'));
+      },
+      footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
+        if (!d.name.trim()) return toast('Informe o nome da turma.', 'error');
+        d.requirements = d.requirements.filter(r => r.subjectId).map(r => ({ ...r, weeklyLessons: Number(r.weeklyLessons) || 0 }));
+        const old = existing && existing.schoolYearId;
+        if (old && old !== d.schoolYearId && data.calendars.some(c => c.classId === d.id && c.schoolYearId === old)) {
+          if (!confirm('A turma mudou de ano letivo. Remover o calendário do ano anterior?')) return;
+          data.calendars = data.calendars.filter(c => !(c.classId === d.id && c.schoolYearId === old));
+        }
+        upsert(data.classes, d); closeModal(); commit('Turma salva');
+      }, 'primary')],
+    });
+  }
+
+  // ============================================================ RULES (Outlook-like)
+  function describeCondition(c) {
+    const neg = c.operator === 'notIn';
+    const list = (vals, fmt) => vals.length ? vals.map(fmt).join(' ou ') : '(nada selecionado)';
+    const is = neg ? 'não é' : 'é';
+    switch (c.field) {
+      case 'weekday': return `dia da semana ${is} ${list(c.values, E.weekdayShort)}`;
+      case 'timeSlot': return `horário de início ${is} ${list(c.values, v => v)}`;
+      case 'timeRange': return `horário ${neg ? 'fora da faixa' : 'entre'} ${c.from} e ${c.to}`;
+      case 'slot': return `dia/horário ${is} ${list(c.values, v => { const [w, t] = v.split('@'); return `${E.weekdayShort(w)} ${t}`; })}`;
+      case 'class': return `turma ${is} ${list(c.values, id => nameOf(data.classes, id))}`;
+      case 'subject': return `matéria ${is} ${list(c.values, id => nameOf(data.subjects, id))}`;
+      case 'teacher': return `professor(a) ${is} ${list(c.values, id => nameOf(data.teachers, id))}`;
+      default: return '?';
+    }
+  }
+  function describeRule(r) {
+    const groups = r.conditionGroups || [];
+    const when = groups.length ? groups.map(g => {
+      const s = g.conditions.map(describeCondition).join(' E ');
+      return groups.length > 1 && g.conditions.length > 1 ? `(${s})` : s;
+    }).join(' OU ') : 'todas as aulas';
+    const a = r.action || {};
+    let s;
+    switch (a.type) {
+      case 'allowOnly': s = `Permitir aulas somente quando ${when}`; break;
+      case 'block': s = groups.length ? `Bloquear aulas quando ${when}` : 'Bloquear todas as aulas'; break;
+      case 'prefer': s = `Preferir (peso ${a.weight || 1}) ${groups.length ? 'quando ' + when : 'todas as aulas'}`; break;
+      case 'avoid': s = `Evitar (peso ${a.weight || 1}) ${groups.length ? 'quando ' + when : 'todas as aulas'}`; break;
+      case 'maxPerDay': s = `No máximo ${a.value} aula(s) por dia${groups.length ? ', contando aulas em que ' + when : ''}`; break;
+      case 'maxConsecutive': s = `No máximo ${a.value} aula(s) seguida(s)${groups.length ? ', contando aulas em que ' + when : ''}`; break;
+      default: s = 'Ação desconhecida';
+    }
+    if ((r.exceptions || []).length) s += `, exceto se ${r.exceptions.map(describeCondition).join(' OU ')}`;
+    return s + '.';
+  }
+  function defaultAction(type, over = {}) {
+    const kind = E.ACTIONS[type].kind;
+    if (kind === 'limit') return { type, value: over.value || 2 };
+    if (kind === 'soft') return { type, weight: over.weight || 3 };
+    return { type };
+  }
+  function newRule(template) {
+    const base = template.make();
+    return { id: E.uid('rule'), enabled: true, exceptions: [], conditionGroups: [], ...base, action: defaultAction(base.action.type, base.action) };
+  }
+
+  function rulesEditor(rules, ownerType) {
+    return h('div', { class: 'rules' },
+      h('div', { class: 'rules-head' },
+        h('div', null, h('h3', null, 'Regras e condições'), h('small', null, 'Como as regras de e-mail do Outlook: quando [condições] → fazer [ação], exceto se [exceções].')),
+        selectEl([{ value: '', label: '+ Nova regra…' }, ...RULE_TEMPLATES.map((t, i) => ({ value: String(i), label: t.label }))], '', v => {
+          if (v === '') return;
+          openRuleEditor(newRule(RULE_TEMPLATES[Number(v)]), ownerType, r => rules.push(r));
+        })),
+      rules.length ? h('ul', { class: 'rule-list' }, rules.map((r, i) => {
+        const [cls, word] = KIND_BADGE[E.ACTIONS[r.action.type].kind];
+        return h('li', { class: 'rule-item' + (r.enabled === false ? ' disabled' : '') },
+          h('input', { type: 'checkbox', checked: r.enabled !== false, title: 'Ativar / desativar', onchange: e => { r.enabled = e.target.checked; renderModals(); } }),
+          h('div', { class: 'rule-text' }, h('strong', null, r.name || 'Regra sem nome'), ' ', h('span', { class: 'badge ' + cls }, word), h('div', { class: 'muted' }, describeRule(r))),
+          h('div', { class: 'row', style: { flexWrap: 'nowrap' } },
+            iconBtn('✎', () => openRuleEditor(r, ownerType, nr => { rules[i] = nr; }), 'Editar'),
+            iconBtn('⧉', () => { const c = clone(r); c.id = E.uid('rule'); c.name += ' (cópia)'; rules.splice(i + 1, 0, c); renderModals(); }, 'Duplicar'),
+            iconBtn('🗑', () => { rules.splice(i, 1); renderModals(); }, 'Excluir')));
+      })) : h('p', { class: 'muted', style: { margin: '10px 0 0' } }, 'Nenhuma regra. Escolha um modelo em "+ Nova regra…".'));
+  }
+
+  function openRuleEditor(original, ownerType, onSave) {
+    const r = clone(original);
+    const fields = E.CONDITION_FIELDS.filter(f => f !== ownerType);
+    const refreshPreview = () => { const el = document.getElementById('rule-preview'); if (el) el.textContent = describeRule(r); };
+
+    function valueEditor(c) {
+      const toggle = v => { toggleIn(c.values, v); renderModals(); };
+      switch (c.field) {
+        case 'weekday': return chips(E.WEEKDAYS.map(w => ({ value: w.id, label: w.short })), c.values, toggle);
+        case 'timeSlot': return chips(allStartTimes().map(t => ({ value: t, label: t })), c.values, toggle);
+        case 'timeRange': return h('div', { class: 'row' }, 'de',
+          h('input', { type: 'time', value: c.from, oninput: e => { c.from = e.target.value; refreshPreview(); } }), 'até',
+          h('input', { type: 'time', value: c.to, oninput: e => { c.to = e.target.value; refreshPreview(); } }),
+          h('small', null, '(considera o horário de início da aula)'));
+        case 'slot': {
+          const times = new Set(allStartTimes());
+          const days = new Set(allWeekdays());
+          c.values.forEach(v => { const [w, t] = v.split('@'); days.add(Number(w)); times.add(t); });
+          const tl = [...times].sort((a, b) => E.toMinutes(a) - E.toMinutes(b));
+          const dl = [...days].sort((a, b) => a - b);
+          return h('div', null, h('small', null, 'Clique nos slots para marcar/desmarcar:'),
+            h('table', { class: 'slot-grid' },
+              h('thead', null, h('tr', null, h('th', null, ''), dl.map(w => h('th', null, E.weekdayShort(w))))),
+              h('tbody', null, tl.map(t => h('tr', null, h('th', null, t), dl.map(w => {
+                const v = `${w}@${t}`;
+                return h('td', null, h('button', { class: c.values.includes(v) ? 'on' : '', onclick: () => toggle(v) }, c.values.includes(v) ? '✓' : ''));
+              }))))));
+        }
+        case 'class': return chips([...data.classes].sort(byName).map(x => ({ value: x.id, label: x.name })), c.values, toggle);
+        case 'subject': return chips([...data.subjects].sort(byName).map(x => ({ value: x.id, label: x.name, color: x.color })), c.values, toggle);
+        case 'teacher': return chips([...data.teachers].sort(byName).map(x => ({ value: x.id, label: x.name })), c.values, toggle);
+        default: return null;
+      }
+    }
+    function conditionRow(c, onRemove) {
+      const ops = c.field === 'timeRange'
+        ? [{ value: 'in', label: 'está entre' }, { value: 'notIn', label: 'está fora de' }]
+        : [{ value: 'in', label: 'é um de' }, { value: 'notIn', label: 'não é nenhum de' }];
+      return h('div', { class: 'cond' },
+        h('div', { class: 'cond-line' },
+          selectEl(fields.map(f => ({ value: f, label: FIELD_LABELS[f] })), c.field, v => {
+            Object.keys(c).forEach(k => delete c[k]); Object.assign(c, cond(v)); renderModals();
+          }),
+          selectEl(ops, c.operator, v => { c.operator = v; refreshPreview(); }),
+          iconBtn('×', onRemove, 'Remover condição')),
+        h('div', { class: 'cond-value' }, valueEditor(c)));
+    }
+
+    openModal({
+      title: 'Editor de regra', size: 'lg',
+      body: () => h('div', null,
+        field('Nome da regra', textInput(r, 'name', { placeholder: 'Ex.: Disponibilidade da Maria', onedit: refreshPreview })),
+        h('div', { class: 'step' },
+          h('div', { class: 'step-title' }, h('span', { class: 'step-n' }, '1'), 'Quando a aula atender a…'),
+          r.conditionGroups.length ? null : h('p', { class: 'muted', style: { marginTop: 0 } }, `Sem condições: a regra vale para todas as aulas ${OWNER_WORD[ownerType]}.`),
+          r.conditionGroups.map((g, gi) => [
+            gi > 0 ? h('div', { class: 'or-sep' }, '— OU —') : null,
+            h('div', { class: 'group' },
+              h('div', { class: 'group-head' }, h('span', null, 'Todas as condições deste grupo (E)'),
+                iconBtn('×', () => { r.conditionGroups.splice(gi, 1); renderModals(); }, 'Remover grupo')),
+              g.conditions.map((c, ci) => [
+                ci > 0 ? h('div', { class: 'and-sep' }, 'E') : null,
+                conditionRow(c, () => { g.conditions.splice(ci, 1); if (!g.conditions.length) r.conditionGroups.splice(gi, 1); renderModals(); }),
+              ]),
+              h('div', { style: { marginTop: '8px' } }, btn('+ E (outra condição)', () => { g.conditions.push(cond('timeRange')); renderModals(); }, 'sm ghost'))),
+          ]),
+          h('div', { style: { marginTop: '10px' } },
+            btn(r.conditionGroups.length ? '+ OU (outro grupo de condições)' : '+ Adicionar condição', () => { r.conditionGroups.push({ conditions: [cond('weekday')] }); renderModals(); }, 'sm'))),
+        h('div', { class: 'step' },
+          h('div', { class: 'step-title' }, h('span', { class: 'step-n' }, '2'), 'Fazer o seguinte'),
+          h('div', { class: 'action-options' }, Object.entries(ACTION_INFO).map(([type, info]) => h('label', { class: 'radio-card' + (r.action.type === type ? ' on' : '') },
+            h('input', { type: 'radio', name: 'rule-action', checked: r.action.type === type, onchange: () => { r.action = defaultAction(type, r.action); renderModals(); } }),
+            h('div', null, h('strong', null, info.label), h('small', null, info.hint))))),
+          E.ACTIONS[r.action.type].kind === 'limit' ? h('div', { style: { marginTop: '10px', maxWidth: '200px' } },
+            field('Máximo de aulas', numInput(r.action, 'value', { min: 1, max: 20, onedit: refreshPreview }))) : null,
+          E.ACTIONS[r.action.type].kind === 'soft' ? h('div', { style: { marginTop: '10px', maxWidth: '200px' } },
+            field('Peso (1 a 10)', numInput(r.action, 'weight', { min: 1, max: 10, onedit: refreshPreview }), 'Quanto maior, mais o gerador se esforça.')) : null),
+        h('div', { class: 'step' },
+          h('div', { class: 'step-title' }, h('span', { class: 'step-n' }, '3'), 'Exceto se… ', h('small', null, '(qualquer uma das exceções)')),
+          r.exceptions.map((c, i) => [
+            i > 0 ? h('div', { class: 'or-sep' }, 'OU') : null,
+            conditionRow(c, () => { r.exceptions.splice(i, 1); renderModals(); }),
+          ]),
+          h('div', { style: { marginTop: '8px' } }, btn('+ Exceção', () => { r.exceptions.push(cond('weekday')); renderModals(); }, 'sm'))),
+        h('div', { class: 'preview' }, h('strong', null, 'Resumo: '), h('span', { id: 'rule-preview' }, describeRule(r)))),
+      footer: () => [btn('Cancelar', closeModal), btn('Salvar regra', () => {
+        if (!r.name.trim()) r.name = describeRule(r).slice(0, 60);
+        if (E.ACTIONS[r.action.type].kind === 'limit') r.action.value = Math.max(1, Number(r.action.value) || 1);
+        if (E.ACTIONS[r.action.type].kind === 'soft') r.action.weight = Math.max(1, Number(r.action.weight) || 1);
+        onSave(r); closeModal();
+      }, 'primary')],
+    });
+  }
+
+  // ============================================================ WEEKLY CALENDARS
+  function viewCalendars() {
+    const sy = currentSchoolYear();
+    if (!sy) return h('section', null, emptyState('Cadastre um ano letivo primeiro.', btn('Ir para anos letivos', () => { ui.tab = 'schoolYears'; render(); })));
+    const classes = classesOf(sy);
+    if (!find(classes, ui.classId)) ui.classId = classes[0] ? classes[0].id : null;
+    const teachers = [...data.teachers].sort(byName);
+    if (!find(teachers, ui.teacherId)) ui.teacherId = teachers[0] ? teachers[0].id : null;
+    const validation = E.validateCalendars(data, sy.id);
+    const issueIds = new Set(validation.issues.map(i => i.allocationId));
+
+    return h('section', null,
+      h('div', { class: 'toolbar card' },
+        field('Ano letivo', schoolYearSelect()),
+        h('label', { class: 'check', style: { paddingBottom: '7px' } }, h('input', { type: 'checkbox', checked: ui.keepLocked, onchange: e => { ui.keepLocked = e.target.checked; } }), 'Manter aulas fixadas 🔒'),
+        btn('⚙ Gerar todas as turmas', () => runGenerate(null), 'primary'),
+        ui.calView === 'class' && ui.classId ? btn('Gerar somente esta turma', () => runGenerate([ui.classId])) : null,
+        btn(`↶ Desfazer${undoStack.length ? ` (${undoStack.length})` : ''}`, undo, '', undoStack.length ? `Desfazer: ${undoStack[undoStack.length - 1].label} (Ctrl/Cmd+Z)` : 'Nada para desfazer'),
+        h('span', { class: 'spacer' }),
+        validation.issues.length ? h('span', { class: 'badge hard' }, plural(validation.issues.length, 'conflito', 'conflitos')) : h('span', { class: 'badge ok' }, 'sem conflitos')),
+      ui.report ? reportPanel(ui.report) : null,
+      h('div', { class: 'toolbar' },
+        h('div', { class: 'seg' },
+          h('button', { class: ui.calView === 'class' ? 'on' : '', onclick: () => { ui.calView = 'class'; render(); } }, 'Por turma'),
+          h('button', { class: ui.calView === 'teacher' ? 'on' : '', onclick: () => { ui.calView = 'teacher'; render(); } }, 'Por professor(a)')),
+        ui.calView === 'class'
+          ? selectEl(classes.map(c => ({ value: c.id, label: c.name })), ui.classId, v => { ui.classId = v; render(); })
+          : selectEl(teachers.map(t => ({ value: t.id, label: t.name })), ui.teacherId, v => { ui.teacherId = v; render(); })),
+      ui.calView === 'class' ? classTimetable(sy, ui.classId, validation, issueIds) : teacherTimetable(sy, ui.teacherId, issueIds),
+      validation.issues.length ? issuesPanel(sy, validation.issues) : null);
+  }
+
+  function reportPanel(rep) {
+    const how = rep.method === 'backtracking' ? 'busca completa com retrocesso' : 'heurística com reinícios (a busca completa excedeu o limite)';
+    const close = iconBtn('×', () => { ui.report = null; render(); }, 'Fechar');
+    if (!rep.unplaced.length) {
+      return h('div', { class: 'alert ok row' }, h('span', null, `✓ Todas as ${rep.placedCount} aulas foram alocadas${rep.lockedCount ? ` (+${rep.lockedCount} fixadas mantidas)` : ''} em ${rep.durationMs} ms — ${how}.`), h('span', { class: 'spacer' }), close);
+    }
+    return h('div', { class: 'alert warn' },
+      h('div', { class: 'row' }, h('strong', null, `${rep.placedCount} aulas alocadas, mas ${rep.unplaced.reduce((n, u) => n + u.missing, 0)} não couberam (${how}).`), h('span', { class: 'spacer' }), close),
+      h('ul', null, rep.unplaced.map(u => h('li', null,
+        h('strong', null, `${nameOf(data.classes, u.classId)} — ${nameOf(data.subjects, u.subjectId)}: `), `faltam ${u.missing}. `,
+        u.reasons.length ? h('span', null, 'Principais impedimentos: ', u.reasons.join('; '), '.') : null))),
+      h('div', null, h('small', null, 'Dica: revise regras obrigatórias, habilitações e cargas máximas, ou fixe manualmente algumas aulas e gere de novo.')));
+  }
+
+  function issuesPanel(sy, issues) {
+    const ts = new Map(sy.timeSlots.map(t => [t.id, t]));
+    return h('div', { class: 'card', style: { marginTop: '14px' } },
+      h('h3', { style: { marginTop: 0 } }, `Conflitos no ano letivo (${issues.length})`),
+      h('ul', { style: { margin: 0, paddingLeft: '18px' } }, issues.map(i => h('li', null,
+        h('a', { href: '#', onclick: e => { e.preventDefault(); ui.calView = 'class'; ui.classId = i.classId; render(); } }, nameOf(data.classes, i.classId)),
+        ` · ${E.weekdayShort(i.weekday)} ${(ts.get(i.timeSlotId) || {}).start || '?'}: ${i.messages.join('; ')}`))));
+  }
+
+  function timetable(sy, cellFn) {
+    const ts = E.sortTimeSlots(sy.timeSlots);
+    const wds = [...sy.weekdays].sort((a, b) => a - b);
+    return h('div', { class: 'tt-wrap card' }, h('table', { class: 'timetable' },
+      h('thead', null, h('tr', null, h('th', { class: 'time' }, ''), wds.map(w => h('th', null, E.weekdayName(w))))),
+      h('tbody', null, ts.map(t => h('tr', null, h('th', { class: 'time' }, `${t.start}–${t.end}`), wds.map(w => h('td', { 'data-wd': w, 'data-ts': t.id }, cellFn(w, t))))))));
+  }
+  function lessonBox(a, line2, isIssue, onclick, draggable = false) {
+    const s = find(data.subjects, a.subjectId);
+    const color = s ? s.color : '#999';
+    const title = (isIssue ? 'Há conflitos nesta aula. ' : '') + (draggable ? 'Clique para editar ou arraste para mover.' : 'Clique para editar.');
+    return h('div', { class: 'lesson' + (isIssue ? ' issue' : ''), style: { background: tint(color), borderLeftColor: color }, onclick, title,
+      draggable: draggable ? 'true' : null, 'data-alloc': draggable ? a.id : null },
+      a.locked ? h('span', { class: 'lock', title: 'Fixada' }, '🔒') : null,
+      h('strong', null, s ? s.name : '(matéria removida)'), h('span', null, line2));
+  }
+
+  function classTimetable(sy, classId, validation, issueIds) {
+    const cls = find(data.classes, classId);
+    if (!cls) return emptyState('Nenhuma turma neste ano letivo.', btn('Cadastrar turma', () => { ui.tab = 'classes'; render(); }));
+    const cal = calendarOf(sy.id, cls.id);
+    const allocs = cal ? cal.allocations : [];
+    const coverage = validation.coverage.filter(c => c.classId === cls.id);
+    const grid = timetable(sy, (w, t) => {
+      const a = allocs.find(x => Number(x.slot.weekday) === w && x.slot.timeSlotId === t.id);
+      return a ? lessonBox(a, a.teacherId ? nameOf(data.teachers, a.teacherId) : '⚠ sem professor', issueIds.has(a.id), () => openAllocationEditor(sy, cls.id, w, t.id), true)
+        : h('div', { class: 'free-cell', onclick: () => openAllocationEditor(sy, cls.id, w, t.id), title: 'Adicionar aula' }, '+');
+    });
+    const bar = h('div', { class: 'dnd-bar' }, DND_IDLE);
+    grid.prepend(bar);
+    if (allocs.length) enableDragAndDrop(grid, bar, sy, cls);
+    return h('div', { class: 'two-col' }, grid,
+      h('div', { class: 'card' },
+        h('h3', { style: { marginTop: 0 } }, `Resumo — ${cls.name}`),
+        cal && cal.generatedAt ? h('small', null, `Gerado em ${new Date(cal.generatedAt).toLocaleString('pt-BR')}`) : h('small', null, cal ? 'Editado manualmente' : 'Ainda não gerado'),
+        h('table', { class: 'plain', style: { marginTop: '8px' } },
+          h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Prof.'), h('th', null, 'Aulas'))),
+          h('tbody', null, coverage.map(c => h('tr', null,
+            h('td', null, subjectTag(c.subjectId)),
+            h('td', null, c.teacherIds.map(id => nameOf(data.teachers, id).split(' ')[0]).join(', ') || '—'),
+            h('td', null, h('span', { class: 'badge ' + (c.allocated === c.required ? 'ok' : 'warn') }, `${c.allocated}/${c.required}`)))))),
+        cal && cal.allocations.length ? h('div', { class: 'row', style: { marginTop: '12px' } },
+          btn('Fixar todas', () => { pushUndo('fixar todas'); cal.allocations.forEach(a => { a.locked = true; }); commit('Todas as aulas fixadas'); }, 'sm'),
+          btn('Desafixar todas', () => { pushUndo('desafixar todas'); cal.allocations.forEach(a => { a.locked = false; }); commit('Aulas desafixadas'); }, 'sm'),
+          btn('Limpar grade', () => { if (confirm(`Remover todas as aulas de ${cls.name}?`)) { pushUndo('limpar grade'); data.calendars = data.calendars.filter(c => c !== cal); commit('Grade removida'); } }, 'sm danger')) : null));
+  }
+
+  // ------------------------------------------------------------ drag and drop of lessons
+  const DND_IDLE = '↔ Arraste uma aula para um horário livre para movê-la, ou sobre outra aula para trocá-las. Aulas movidas ficam fixadas 🔒.';
+  function enableDragAndDrop(grid, bar, sy, cls) {
+    const table = grid.querySelector('table');
+    const ts = new Map(sy.timeSlots.map(t => [t.id, t]));
+    const slotLabel = (w, tsId) => `${E.weekdayShort(w)} ${(ts.get(tsId) || {}).start || '?'}`;
+    let drag = null; // { id, alloc, results: Map(key -> evaluateMove result) }
+    const cells = () => [...table.querySelectorAll('td[data-wd]')];
+    const keyOf = td => `${td.dataset.wd}|${td.dataset.ts}`;
+    const setBar = (cls_, text) => { bar.className = 'dnd-bar' + (cls_ ? ' ' + cls_ : ''); bar.textContent = text; };
+    const describe = (td, r) => {
+      const where = slotLabel(td.dataset.wd, td.dataset.ts);
+      const what = drag.subject;
+      if (r.kind === 'same') return ['info', `${what}: posição atual.`];
+      const action = r.kind === 'swap' ? `Trocar ${what} com ${nameOf(data.subjects, (findAlloc(r.otherId) || {}).subjectId)} (${where})` : `Mover ${what} para ${where}`;
+      return r.ok ? ['ok', `✓ ${action}: nenhuma restrição violada.`] : ['bad', `⚠ ${action}: ${r.messages.join('; ')}`];
+    };
+    const cal = () => calendarOf(sy.id, cls.id);
+    const findAlloc = id => cal().allocations.find(x => x.id === id);
+
+    table.addEventListener('dragstart', e => {
+      const box = e.target.closest && e.target.closest('.lesson[data-alloc]');
+      if (!box) return;
+      const alloc = findAlloc(box.dataset.alloc);
+      if (!alloc) return;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', alloc.id);
+      drag = { id: alloc.id, subject: nameOf(data.subjects, alloc.subjectId), results: new Map() };
+      for (const td of cells()) {
+        const r = E.evaluateMove(data, sy.id, cls.id, alloc.id, td.dataset.wd, td.dataset.ts);
+        drag.results.set(keyOf(td), r);
+        if (r.kind !== 'same') td.classList.add(r.ok ? 'drop-ok' : 'drop-bad');
+      }
+      const okCount = [...drag.results.values()].filter(r => r.ok && r.kind !== 'same').length;
+      setBar('info', `Movendo ${drag.subject} (${slotLabel(alloc.slot.weekday, alloc.slot.timeSlotId)}): ${okCount} horário(s) possível(is) sem violar restrições, em verde.`);
+      requestAnimationFrame(() => box.classList.add('dragging'));
+    });
+    table.addEventListener('dragover', e => {
+      if (!drag) return;
+      const td = e.target.closest('td[data-wd]');
+      if (!td) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (!td.classList.contains('drop-over')) {
+        cells().forEach(c => c.classList.remove('drop-over'));
+        td.classList.add('drop-over');
+        const [c, text] = describe(td, drag.results.get(keyOf(td)));
+        setBar(c, text);
+      }
+    });
+    table.addEventListener('drop', e => {
+      if (!drag) return;
+      const td = e.target.closest('td[data-wd]');
+      if (!td) return;
+      e.preventDefault();
+      const r = drag.results.get(keyOf(td));
+      const id = drag.id;
+      cleanup();
+      if (!r || r.kind === 'same') return;
+      if (!r.ok && !confirm(`Esta mudança viola restrições:\n\n• ${r.messages.join('\n• ')}\n\nAplicar mesmo assim?`)) return;
+      const a = findAlloc(id);
+      const other = r.otherId ? findAlloc(r.otherId) : null;
+      pushUndo(r.kind === 'swap' ? 'troca de aulas' : 'movimentação de aula');
+      const from = { ...a.slot };
+      a.slot = { weekday: Number(td.dataset.wd), timeSlotId: td.dataset.ts };
+      a.locked = true;
+      if (other) { other.slot = from; other.locked = true; }
+      commit(other
+        ? `Aulas trocadas: ${nameOf(data.subjects, a.subjectId)} ↔ ${nameOf(data.subjects, other.subjectId)} (fixadas 🔒)`
+        : `${nameOf(data.subjects, a.subjectId)} movida para ${slotLabel(a.slot.weekday, a.slot.timeSlotId)} (fixada 🔒)`);
+    });
+    table.addEventListener('dragend', cleanup);
+    function cleanup() {
+      drag = null;
+      cells().forEach(c => c.classList.remove('drop-ok', 'drop-bad', 'drop-over'));
+      table.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
+      setBar('', DND_IDLE);
+    }
+  }
+
+  // ------------------------------------------------------------ undo (manual changes to calendars)
+  const undoStack = [];
+  function pushUndo(label) {
+    undoStack.push({ label, calendars: JSON.stringify(data.calendars) });
+    if (undoStack.length > 30) undoStack.shift();
+  }
+  function undo() {
+    const last = undoStack.pop();
+    if (!last) return toast('Nada para desfazer.');
+    data.calendars = JSON.parse(last.calendars);
+    ui.report = null;
+    commit(`Desfeito: ${last.label}`);
+  }
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && ui.tab === 'calendars' && !modals.length
+      && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) {
+      e.preventDefault(); undo();
+    }
+  });
+
+  // Time-only rules can be shown on the teacher grid as unavailable slots.
+  const TIME_FIELDS = new Set(['weekday', 'timeSlot', 'timeRange', 'slot']);
+  const isTimeOnly = r => [...r.conditionGroups.flatMap(g => g.conditions), ...r.exceptions].every(c => TIME_FIELDS.has(c.field));
+  function teacherUnavailable(teacher, weekday, timeSlot) {
+    const ctx = { weekday, timeSlot, teacherId: teacher.id };
+    return teacher.rules.some(r => r.enabled !== false && isTimeOnly(r) &&
+      ((r.action.type === 'block' && E.ruleMatches(r, ctx)) || (r.action.type === 'allowOnly' && !E.ruleMatches(r, ctx))));
+  }
+
+  function teacherTimetable(sy, teacherId, issueIds) {
+    const teacher = find(data.teachers, teacherId);
+    if (!teacher) return emptyState('Nenhum(a) professor(a) cadastrado(a).');
+    const mine = [];
+    data.calendars.filter(c => c.schoolYearId === sy.id).forEach(c => c.allocations.forEach(a => { if (a.teacherId === teacher.id) mine.push({ ...a, classId: c.classId }); }));
+    const grid = timetable(sy, (w, t) => {
+      const here = mine.filter(x => Number(x.slot.weekday) === w && x.slot.timeSlotId === t.id);
+      if (here.length) return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px', height: '100%' } }, here.map(a =>
+        lessonBox(a, nameOf(data.classes, a.classId), issueIds.has(a.id) || here.length > 1, () => openAllocationEditor(sy, a.classId, w, t.id))));
+      return teacherUnavailable(teacher, w, t) ? h('div', { class: 'free-cell unavailable', title: 'Indisponível pelas regras' }, 'indisponível') : h('div', { class: 'free-cell', style: { cursor: 'default' } }, '');
+    });
+    const perClass = {};
+    mine.forEach(a => { perClass[a.classId] = (perClass[a.classId] || 0) + 1; });
+    return h('div', { class: 'two-col' }, grid,
+      h('div', { class: 'card' },
+        h('h3', { style: { marginTop: 0 } }, teacher.name),
+        h('div', null, teacher.subjectIds.map(subjectTag)),
+        h('p', null, h('strong', null, `${mine.length} aula(s)/semana`), teacher.maxWeeklyLessons ? ` de no máximo ${teacher.maxWeeklyLessons}` : ''),
+        h('table', { class: 'plain' }, h('tbody', null, Object.entries(perClass).map(([cid, n]) => h('tr', null, h('td', null, nameOf(data.classes, cid)), h('td', null, n))))),
+        teacher.rules.length ? h('div', { style: { marginTop: '10px' } }, h('strong', null, 'Regras'),
+          h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, teacher.rules.map(r => h('li', { class: r.enabled === false ? 'muted' : '' }, describeRule(r))))) : null,
+        btn('Editar professor(a)', () => editTeacher(teacher), 'sm')));
+  }
+
+  function runGenerate(classIds) {
+    const sy = currentSchoolYear();
+    const targets = classesOf(sy).filter(c => !classIds || classIds.includes(c.id));
+    if (!targets.length) return toast('Nenhuma turma neste ano letivo.', 'error');
+    const hasExisting = data.calendars.some(c => c.schoolYearId === sy.id && targets.some(t => t.id === c.classId) && c.allocations.length);
+    if (hasExisting && !confirm(`Substituir as grades existentes de ${plural(targets.length, 'turma', 'turmas')}?${ui.keepLocked ? ' As aulas fixadas 🔒 serão mantidas.' : ''}`)) return;
+    const busy = document.getElementById('busy');
+    busy.classList.add('on');
+    setTimeout(() => {
+      try {
+        const res = E.generate(data, { schoolYearId: sy.id, classIds: targets.map(t => t.id), keepLocked: ui.keepLocked, seed: Date.now() % 1000003 });
+        pushUndo('geração de calendários');
+        res.calendars.forEach(cal => {
+          data.calendars = data.calendars.filter(c => !(c.schoolYearId === cal.schoolYearId && c.classId === cal.classId));
+          data.calendars.push(cal);
+        });
+        ui.report = res.report;
+        commit(res.report.unplaced.length ? 'Geração concluída com pendências' : 'Calendários gerados');
+      } catch (e) {
+        console.error(e); toast('Erro ao gerar: ' + e.message, 'error');
+      } finally { busy.classList.remove('on'); }
+    }, 30);
+  }
+
+  function openAllocationEditor(sy, classId, weekday, timeSlotId) {
+    const cls = find(data.classes, classId);
+    const ts = find(sy.timeSlots, timeSlotId);
+    const cal0 = calendarOf(sy.id, classId);
+    const existing = cal0 && cal0.allocations.find(a => Number(a.slot.weekday) === weekday && a.slot.timeSlotId === timeSlotId);
+    const coverage = E.validateCalendars(data, sy.id).coverage.filter(c => c.classId === classId);
+    const missing = coverage.find(c => c.allocated < c.required);
+    const d = existing ? clone(existing) : { id: E.uid('alloc'), slot: { weekday, timeSlotId }, subjectId: missing ? missing.subjectId : ((cls.requirements[0] || {}).subjectId || ''), teacherId: null, locked: true };
+    const st = E.buildState(data, sy.id, { excludeAllocationId: existing ? existing.id : null });
+    const ctxBase = () => ({ classId, subjectId: d.subjectId, weekday, timeSlot: ts });
+    if (!existing && d.subjectId) {
+      // Suggest the teacher already teaching this subject to the class, else the first available one.
+      const cov = coverage.find(c => c.subjectId === d.subjectId);
+      const req = cls.requirements.find(r => r.subjectId === d.subjectId);
+      d.teacherId = (req && req.teacherId) || (cov && cov.teacherIds[0]) ||
+        (data.teachers.find(t => t.subjectIds.includes(d.subjectId) && E.evaluate(st, { ...ctxBase(), teacherId: t.id }).ok) || {}).id || null;
+    }
+    const evalNow = () => d.subjectId ? E.evaluate(st, { ...ctxBase(), teacherId: d.teacherId }) : null;
+
+    openModal({
+      title: `${cls.name} — ${E.weekdayName(weekday)}, ${ts.start}–${ts.end}`,
+      body: () => {
+        const inReq = new Set(cls.requirements.map(r => r.subjectId));
+        const subjects = [...data.subjects].sort((a, b) => (inReq.has(b.id) - inReq.has(a.id)) || byName(a, b));
+        const options = data.teachers.filter(t => t.subjectIds.includes(d.subjectId)).sort(byName)
+          .map(t => ({ t, ev: E.evaluate(st, { ...ctxBase(), teacherId: t.id }) }));
+        const ev = evalNow();
+        const cov = coverage.find(c => c.subjectId === d.subjectId);
+        return h('div', null,
+          field('Matéria', selectEl([{ value: '', label: '— selecione —' }, ...subjects.map(s => ({ value: s.id, label: s.name + (inReq.has(s.id) ? '' : ' (fora da matriz da turma)') }))],
+            d.subjectId, v => { d.subjectId = v; if (!options.some(o => o.t.id === d.teacherId)) d.teacherId = null; renderModals(); }),
+          cov ? `${cls.name} tem ${cov.allocated} de ${cov.required} aulas semanais desta matéria${existing && existing.subjectId === d.subjectId ? ' (incluindo esta)' : ''}.` : null),
+          field('Professor(a)', selectEl([{ value: '', label: '— sem professor —' }, ...options.map(({ t, ev }) => ({ value: t.id, label: `${t.name} — ${ev.ok ? '✓ disponível' : '⚠ ' + ev.hard[0].message}` }))],
+            d.teacherId, v => { d.teacherId = v || null; renderModals(); }),
+          options.length ? `${options.filter(o => o.ev.ok).length} de ${options.length} professores habilitados estão disponíveis neste horário.` : 'Nenhum professor habilitado para esta matéria.'),
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), 'Fixar esta aula 🔒 (mantida ao gerar novamente)'),
+          ev ? (ev.ok
+            ? h('div', { class: 'alert ok' }, '✓ Nenhuma restrição obrigatória violada.' + (ev.preference ? ` Regras de preferência: ${ev.preference > 0 ? '+' : ''}${ev.preference}.` : ''))
+            : h('div', { class: 'alert warn' }, h('strong', null, 'Atenção — restrições violadas:'), h('ul', null, ev.hard.map(x => h('li', null, x.message))))) : null);
+      },
+      footer: () => [
+        existing ? btn('Remover aula', () => {
+          pushUndo('remoção de aula');
+          cal0.allocations = cal0.allocations.filter(a => a.id !== existing.id);
+          closeModal(); commit('Aula removida');
+        }, 'danger') : null,
+        h('span', { class: 'spacer' }),
+        btn('Cancelar', closeModal),
+        btn('Salvar', () => {
+          if (!d.subjectId) return toast('Selecione a matéria.', 'error');
+          const ev = evalNow();
+          if (ev && !ev.ok && !confirm('Esta aula viola restrições obrigatórias. Salvar mesmo assim?')) return;
+          pushUndo(existing ? 'edição de aula' : 'inclusão de aula');
+          let cal = calendarOf(sy.id, classId);
+          if (!cal) { cal = { id: E.uid('cal'), classId, schoolYearId: sy.id, generatedAt: null, allocations: [] }; data.calendars.push(cal); }
+          upsert(cal.allocations, d);
+          closeModal(); commit('Aula salva');
+        }, 'primary'),
+      ],
+    });
+  }
+
+  // ============================================================ ANNUAL CALENDAR
+  function viewAnnual() {
+    const sy = currentSchoolYear();
+    if (!sy) return h('section', null, emptyState('Cadastre um ano letivo primeiro.'));
+    const classes = classesOf(sy).filter(c => calendarOf(sy.id, c.id));
+    if (!find(classes, ui.annualClassId)) ui.annualClassId = classes[0] ? classes[0].id : null;
+    const toolbar = h('div', { class: 'toolbar card' },
+      field('Ano letivo', schoolYearSelect()),
+      classes.length ? field('Turma', selectEl(classes.map(c => ({ value: c.id, label: c.name })), ui.annualClassId, v => { ui.annualClassId = v; render(); })) : null,
+      h('span', { class: 'spacer' }),
+      classes.length ? btn('Exportar aulas do ano (JSON)', exportAnnual) : null,
+      classes.length ? btn('Imprimir', () => window.print()) : null);
+    if (!classes.length) return h('section', null, toolbar, emptyState('Nenhuma turma deste ano letivo tem grade semanal. Gere as grades primeiro.', btn('Ir para Grade semanal', () => { ui.tab = 'calendars'; render(); })));
+
+    const cls = find(classes, ui.annualClassId);
+    const cal = calendarOf(sy.id, cls.id);
+    const exp = E.expandCalendar(data, cal);
+    const months = new Map();
+    exp.days.forEach(d => { const k = d.date.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(d); });
+    if (!exp.days.some(d => d.date === ui.annualDate)) ui.annualDate = (exp.days.find(d => d.isSchoolDay) || {}).date || null;
+    const selected = exp.days.find(d => d.date === ui.annualDate);
+    const weekly = {};
+    cal.allocations.forEach(a => { weekly[a.subjectId] = (weekly[a.subjectId] || 0) + 1; });
+
+    const stats = h('div', { class: 'stats' },
+      stat(exp.schoolDays, 'dias letivos'), stat(exp.totalLessons, 'aulas no ano'),
+      stat(cal.allocations.length, 'aulas por semana'),
+      stat(exp.days.filter(d => d.holiday && sy.weekdays.includes(d.weekday)).length, 'dias úteis sem aula (feriados/recessos)'));
+    const legend = h('div', { class: 'legend' },
+      h('span', { style: { '--c': '#fff0dc' } }, 'dia letivo (nº de aulas)'),
+      h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
+      h('span', { style: { '--c': '#fff' } }, 'sem aula'));
+    const subjectIds = Object.keys(weekly).sort((a, b) => nameOf(data.subjects, a).localeCompare(nameOf(data.subjects, b)));
+    const totalsCard = h('div', { class: 'card', style: { marginTop: '12px' } },
+      h('h3', { style: { marginTop: 0 } }, 'Total por matéria'),
+      h('table', { class: 'plain' },
+        h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Semana'), h('th', null, 'Ano'))),
+        h('tbody', null, subjectIds.map(sid => h('tr', null,
+          h('td', null, subjectTag(sid)), h('td', null, weekly[sid]), h('td', null, h('strong', null, exp.totals[sid] || 0)))))));
+    const dayCard = h('div', { class: 'card' }, selected ? dayDetail(selected) : h('p', { class: 'muted' }, 'Selecione um dia.'));
+
+    return h('section', null, toolbar, stats, legend,
+      h('div', { class: 'two-col', style: { marginTop: 0 } },
+        h('div', { class: 'months' }, [...months.entries()].map(([ym, days]) => monthCard(ym, days))),
+        h('div', null, dayCard, totalsCard)));
+
+    function stat(v, l) { return h('div', { class: 'card stat' }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l)); }
+    function monthCard(ym, days) {
+      const [y, m] = ym.split('-').map(Number);
+      const title = capitalize(new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }));
+      // Pad the start of the month when the school year starts mid-month.
+      const firstDay = Number(days[0].date.slice(8));
+      const lead = [];
+      for (let dd = 1; dd < firstDay; dd++) lead.push({ date: `${ym}-${String(dd).padStart(2, '0')}`, out: true });
+      const all = [...lead, ...days];
+      const firstWd = ((new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7) + 1;
+      const grid = [];
+      for (let i = 1; i < firstWd; i++) grid.push(null);
+      all.forEach(d => grid.push(d));
+      while (grid.length % 7) grid.push(null);
+      const rows = [];
+      for (let i = 0; i < grid.length; i += 7) rows.push(grid.slice(i, i + 7));
+      return h('div', { class: 'card month' }, h('h4', null, title),
+        h('table', null,
+          h('thead', null, h('tr', null, E.WEEKDAYS.map(w => h('th', null, w.short[0])))),
+          h('tbody', null, rows.map(r => h('tr', null, r.map(d => h('td', null, d ? dayCell(d) : null)))))));
+    }
+    function dayCell(d) {
+      const n = Number(d.date.slice(8));
+      if (d.out) return h('div', { class: 'day off' }, n);
+      const cls = d.isSchoolDay ? 'school' : d.holiday && sy.weekdays.includes(d.weekday) ? 'holiday' : 'off';
+      return h('div', { class: `day ${cls}${d.date === ui.annualDate ? ' sel' : ''}`, title: d.holiday || (d.isSchoolDay ? `${d.lessons.length} aulas` : ''),
+        onclick: () => { ui.annualDate = d.date; render(); } }, h('b', null, n), d.isSchoolDay ? h('i', null, d.lessons.length) : null);
+    }
+    function dayDetail(d) {
+      const date = capitalize(new Date(`${d.date}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', timeZone: 'UTC' }));
+      return h('div', null, h('h3', { style: { marginTop: 0 } }, date),
+        d.holiday ? h('div', { class: 'alert error' }, d.holiday) : null,
+        d.lessons.length ? h('table', { class: 'plain' }, h('tbody', null, d.lessons.map(l => h('tr', null,
+          h('td', { style: { whiteSpace: 'nowrap' } }, `${l.timeSlot.start}–${l.timeSlot.end}`), h('td', null, subjectTag(l.subjectId)), h('td', null, nameOf(data.teachers, l.teacherId))))))
+          : (d.holiday ? null : h('p', { class: 'muted' }, 'Sem aulas neste dia.')));
+    }
+  }
+
+  function exportAnnual() {
+    const sy = currentSchoolYear();
+    const cls = find(data.classes, ui.annualClassId);
+    const cal = calendarOf(sy.id, cls.id);
+    const exp = E.expandCalendar(data, cal);
+    download(`aulas-${slug(cls.name)}-${slug(sy.name)}.json`, {
+      exportedAt: new Date().toISOString(),
+      schoolYear: { id: sy.id, name: sy.name, startDate: sy.startDate, endDate: sy.endDate },
+      class: { id: cls.id, name: cls.name }, calendarId: cal.id,
+      schoolDays: exp.schoolDays, totalLessons: exp.totalLessons,
+      lessons: exp.days.flatMap(d => d.lessons.map(l => ({
+        date: d.date, weekday: d.weekday, start: l.timeSlot.start, end: l.timeSlot.end,
+        subjectId: l.subjectId, subject: nameOf(data.subjects, l.subjectId), teacherId: l.teacherId, teacher: nameOf(data.teachers, l.teacherId),
+      }))),
+    });
+  }
+
+  // ============================================================ IMPORT / EXPORT
+  function exportAll() { download(`calendario-escolar-${today()}.json`, data); }
+  function loadSample() {
+    if ((data.schoolYears.length || data.subjects.length) && !confirm('Substituir os dados atuais pelos dados de exemplo?')) return;
+    data = E.normalizeData(clone(SAMPLE_DATA)).data;
+    undoStack.length = 0;
+    ui.schoolYearId = null; ui.report = null;
+    commit('Dados de exemplo carregados');
+  }
+  function importText(text, mode, fileName) {
+    let raw;
+    try { raw = JSON.parse(text); } catch (e) { ui.importResult = { errors: [`JSON inválido: ${e.message}`], warnings: [] }; render(); return; }
+    const res = E.normalizeData(raw);
+    ui.importResult = { errors: res.errors, warnings: res.warnings, fileName };
+    if (res.errors.length) { render(); return; }
+    if (mode === 'replace' && (data.schoolYears.length || data.subjects.length || data.teachers.length) && !confirm('Substituir TODOS os dados atuais pelo conteúdo do arquivo?')) return;
+    data = mode === 'merge' ? E.mergeData(data, res.data) : res.data;
+    undoStack.length = 0;
+    ui.schoolYearId = null; ui.report = null;
+    ui.importResult.done = `${mode === 'merge' ? 'Mesclado' : 'Importado'}: ${res.data.schoolYears.length} ano(s) letivo(s), ${res.data.subjects.length} matéria(s), ${res.data.teachers.length} professor(es), ${res.data.classes.length} turma(s), ${res.data.calendars.length} calendário(s).`;
+    commit('Importação concluída');
+  }
+  function importFile(file, mode) {
+    const reader = new FileReader();
+    reader.onload = () => importText(String(reader.result), mode, file.name);
+    reader.onerror = () => toast('Não foi possível ler o arquivo.', 'error');
+    reader.readAsText(file);
+  }
+
+  function viewData() {
+    const counts = [['Anos letivos', data.schoolYears.length], ['Matérias', data.subjects.length], ['Professores', data.teachers.length], ['Turmas', data.classes.length], ['Calendários', data.calendars.length]];
+    const r = ui.importResult;
+    return h('section', null,
+      h('div', { class: 'cards' },
+        h('div', { class: 'card' },
+          h('h3', null, 'Exportar'),
+          h('p', { class: 'muted' }, 'Baixa um arquivo JSON com todos os dados: anos letivos, matérias, professores, turmas, regras e calendários.'),
+          h('table', { class: 'plain', style: { marginBottom: '12px' } }, h('tbody', null, counts.map(([l, n]) => h('tr', null, h('td', null, l), h('td', null, h('strong', null, n)))))),
+          btn('Exportar todos os dados (JSON)', exportAll, 'primary')),
+        h('div', { class: 'card' },
+          h('h3', null, 'Importar'),
+          h('p', { class: 'muted' }, 'Escolha um arquivo JSON exportado por esta aplicação (ou arraste-o para a janela).'),
+          h('div', { class: 'field' },
+            h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'replace', onchange: () => { ui.importMode = 'replace'; } }), 'Substituir todos os dados'),
+            h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'merge', onchange: () => { ui.importMode = 'merge'; } }), 'Mesclar (atualiza itens com o mesmo id, mantém os demais)')),
+          h('input', { type: 'file', accept: '.json,application/json', onchange: e => { const f = e.target.files[0]; if (f) importFile(f, ui.importMode); e.target.value = ''; } }),
+          r ? h('div', { style: { marginTop: '10px' } },
+            r.errors.length ? h('div', { class: 'alert error' }, h('strong', null, 'Não foi possível importar:'), h('ul', null, r.errors.map(x => h('li', null, x)))) : null,
+            r.done ? h('div', { class: 'alert ok' }, r.done) : null,
+            r.warnings.length ? h('div', { class: 'alert warn' }, h('strong', null, 'Avisos:'), h('ul', null, r.warnings.map(x => h('li', null, x)))) : null) : null),
+        h('div', { class: 'card' },
+          h('h3', null, 'Dados de exemplo'),
+          h('p', { class: 'muted' }, 'Uma escola fictícia com 4 turmas, 8 matérias e 10 professores, incluindo a regra "Maria só pode dar aula às terças às 15h e às quintas às 17h".'),
+          btn('Carregar dados de exemplo', loadSample),
+          h('h3', { style: { marginTop: '20px' } }, 'Apagar tudo'),
+          h('p', { class: 'muted' }, 'Remove todos os dados deste navegador. Exporte antes se quiser guardar.'),
+          btn('Apagar todos os dados', () => { if (confirm('Apagar TODOS os dados? Esta ação não pode ser desfeita.')) { data = E.emptyData(); undoStack.length = 0; ui.report = null; commit('Dados apagados'); } }, 'danger'))),
+      h('div', { class: 'card', style: { marginTop: '14px' } },
+        h('h3', { style: { marginTop: 0 } }, 'Modelo de dados (JSON)'),
+        h('pre', { class: 'code' }, MODEL_DOC)));
+  }
+
+  const MODEL_DOC = `{
+  "schemaVersion": 1,
+  "schoolYears": [{                      // Ano letivo
+    "id": "sy-2027", "name": "Ano letivo 2027",
+    "startDate": "2027-02-01", "endDate": "2027-12-10",
+    "weekdays": [1, 2, 3, 4, 5],         // 1 = segunda … 7 = domingo
+    "timeSlots": [{ "id": "ts-1", "start": "07:30", "end": "08:20" }],   // horários do dia
+    "holidays": [{ "id": "hol-1", "date": "2027-02-08", "endDate": "2027-02-10", "description": "Carnaval" }]
+  }],
+  "subjects": [{ "id": "subj-mat", "name": "Matemática", "color": "#3b5bdb", "rules": [] }],   // Matérias
+  "teachers": [{                         // Professores
+    "id": "t-maria", "name": "Maria", "subjectIds": ["subj-ing"], "maxWeeklyLessons": null,
+    "rules": [{
+      "id": "rule-1", "name": "Disponível só terça 15h e quinta 17h", "enabled": true,
+      "conditionGroups": [               // grupos ligados por OU; condições de um grupo ligadas por E
+        { "conditions": [{ "field": "slot", "operator": "in", "values": ["2@15:00", "4@17:00"] }] }
+      ],
+      "exceptions": [],                  // se qualquer exceção for verdadeira, a regra não se aplica
+      "action": { "type": "allowOnly" }  // allowOnly | block | prefer | avoid | maxPerDay | maxConsecutive
+    }]
+  }],
+  "classes": [{                          // Turmas
+    "id": "c-6a", "name": "6º Ano A", "schoolYearId": "sy-2027",
+    "requirements": [{ "subjectId": "subj-mat", "weeklyLessons": 5, "teacherId": null }],
+    "rules": []
+  }],
+  "calendars": [{                        // Calendário: um por turma e ano letivo
+    "id": "cal-1", "classId": "c-6a", "schoolYearId": "sy-2027", "generatedAt": "…",
+    "allocations": [{                    // Alocação = slot (dia + horário) + matéria + professor
+      "id": "alloc-1", "slot": { "weekday": 2, "timeSlotId": "ts-7" },
+      "subjectId": "subj-ing", "teacherId": "t-maria", "locked": false
+    }]
+  }]
+}
+
+Campos de condição (field): weekday, timeSlot ("HH:MM"), timeRange (from/to), slot ("dia@HH:MM"),
+class, subject, teacher. Operadores: in | notIn. Ações com parâmetro: maxPerDay/maxConsecutive → "value";
+prefer/avoid → "weight".`;
+
+  // ------------------------------------------------------------ drag & drop import
+  let dragDepth = 0;
+  const hint = () => document.getElementById('drop-hint');
+  window.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; hint().classList.add('on'); } });
+  window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) hint().classList.remove('on'); });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => {
+    e.preventDefault(); dragDepth = 0; hint().classList.remove('on');
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    ui.tab = 'data'; render();
+    importFile(f, ui.importMode);
+  });
+
+  // Start on the most useful tab.
+  const fromHash = location.hash.slice(1);
+  if (VIEWS[fromHash]) ui.tab = fromHash;
+  else if (data.calendars.length) ui.tab = 'calendars';
+  else if (!data.schoolYears.length) ui.tab = 'data';
+  render();
+})();
+</script>
+</body>
+</html>
