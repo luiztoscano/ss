@@ -480,6 +480,14 @@
   .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 8px 0 12px; flex-wrap: wrap; }
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); border: 1px solid var(--border); }
 
+  .settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .settings-nav { padding: 8px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--header-h, 72px) + 16px); }
+  .settings-nav button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 10px 12px; cursor: pointer; font: 500 14px var(--font-body); color: var(--muted); }
+  .settings-nav button:hover { background: #f6f6fa; color: var(--text); }
+  .settings-nav button.on { background: #fff4e6; color: var(--text); box-shadow: inset 3px 0 0 var(--eleva-orange); }
+  .settings-grid { align-items: start; }
+  .settings-grid .form-panel { margin-top: 0; }
+  .settings-code { max-height: calc(100vh - var(--header-h, 68px) - var(--footer-h, 44px) - 150px); margin: 0; }
   pre.code { background: var(--eleva-ink); color: #f1e6d4; padding: 16px; border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.55; }
   #toasts { position: fixed; bottom: 64px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
   .toast { background: var(--eleva-ink); color: #fff; padding: 11px 16px; border-radius: 10px; box-shadow: var(--shadow); max-width: 420px; border-left: 4px solid var(--eleva-orange); }
@@ -2342,7 +2350,7 @@ const SAMPLE_DATA = {
   let data = loadData();
   const ui = {
     tab: 'schoolYears', schoolYearId: null, calView: 'class', classId: null, teacherId: null,
-    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualClassId: null, annualDate: null, annualTab: 'day', revealMonth: null, importMode: 'replace', importResult: null,
+    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualClassId: null, annualDate: null, annualTab: 'day', revealMonth: null, importMode: 'replace', importResult: null, settingsTab: 'io',
   };
   const modals = [];
 
@@ -2553,12 +2561,12 @@ const SAMPLE_DATA = {
 
   // ------------------------------------------------------------ layout
   const TABS = [
-    ['schoolYears', 'Anos letivos'], ['subjects', 'Matérias'], ['classes', 'Turmas'], ['teachers', 'Professores'], ['events', 'Eventos'], ['rooms', 'Espaços'],
-    ['calendars', 'Grade semanal'], ['annual', 'Calendário anual'], ['data', 'Importar / Exportar'],
+    ['schoolYears', 'Anos letivos'], ['rooms', 'Espaços'], ['subjects', 'Matérias'], ['classes', 'Turmas'], ['teachers', 'Professores'], ['events', 'Eventos'],
+    ['calendars', 'Grade'], ['annual', 'Calendário'], ['settings', 'Configurações'],
   ];
   const VIEWS = {
     schoolYears: viewSchoolYears, subjects: viewSubjects, teachers: viewTeachers, classes: viewClasses, events: viewEvents, rooms: viewRooms,
-    calendars: viewCalendars, annual: viewAnnual, data: viewData,
+    calendars: viewCalendars, annual: viewAnnual, settings: viewSettings,
   };
 
   function render() {
@@ -4400,7 +4408,7 @@ const SAMPLE_DATA = {
     if (!sy) return needYear('Turmas, matérias e professores');
     const classes = classesOf(sy).filter(c => calendarOf(sy.id, c.id));
     if (!find(classes, ui.annualClassId)) ui.annualClassId = classes[0] ? classes[0].id : null;
-    if (!classes.length) return h('section', null, emptyState('Nenhuma turma deste ano letivo tem grade semanal. Gere as grades primeiro.', btn('Ir para Grade semanal', () => { ui.tab = 'calendars'; render(); })));
+    if (!classes.length) return h('section', null, emptyState('Nenhuma turma deste ano letivo tem grade semanal. Gere as grades primeiro.', btn('Ir para Grade', () => { ui.tab = 'calendars'; render(); })));
 
     const cls = find(classes, ui.annualClassId);
     const cal = calendarOf(sy.id, cls.id);
@@ -4613,43 +4621,51 @@ const SAMPLE_DATA = {
     reader.readAsText(file);
   }
 
-  function viewData() {
+  const SETTINGS = [['io', 'Importar e exportar'], ['maintenance', 'Manutenção'], ['model', 'Modelo de dados']];
+  function viewSettings() {
+    const cur = SETTINGS.some(([id]) => id === ui.settingsTab) ? ui.settingsTab : 'io';
+    const body = { io: settingsIO, maintenance: settingsMaintenance, model: settingsModel }[cur];
+    return h('section', { class: 'settings' },
+      h('nav', { class: 'card settings-nav' }, SETTINGS.map(([id, label]) =>
+        h('button', { class: cur === id ? 'on' : '', onclick: () => { ui.settingsTab = id; render(); } }, label))),
+      h('div', { class: 'card settings-body' }, body()));
+  }
+  function settingsIO() {
     const sy = currentSchoolYear();
     const inYear = k => sy ? data[k].filter(x => x.schoolYearId === sy.id).length : 0;
-    const counts = [['Anos letivos', '—', data.schoolYears.length], ...[['Matérias', 'subjects'], ['Professores', 'teachers'], ['Turmas', 'classes'], ['Eventos', 'events'], ['Espaços', 'rooms'], ['Grades semanais', 'timetables']].map(([l, k]) => [l, inYear(k), data[k].length])];
+    const counts = [['Anos letivos', '—', data.schoolYears.length], ...[['Espaços', 'rooms'], ['Matérias', 'subjects'], ['Turmas', 'classes'], ['Professores', 'teachers'], ['Eventos', 'events'], ['Grades', 'timetables']].map(([l, k]) => [l, inYear(k), data[k].length])];
     const r = ui.importResult;
-    return h('section', null,
-      h('div', { class: 'cards' },
-        h('div', { class: 'card' },
-          h('h3', null, 'Exportar'),
-          h('p', { class: 'muted' }, 'Baixa um arquivo JSON com anos letivos, matérias, professores, turmas, regras e grades.'),
-          h('table', { class: 'plain', style: { marginBottom: '12px' } },
-            h('thead', null, h('tr', null, h('th', null, ''), h('th', null, sy ? sy.name : 'Ano selecionado'), h('th', null, 'Todos os anos'))),
-            h('tbody', null, counts.map(([l, a, b]) => h('tr', null, h('td', null, l), h('td', null, a), h('td', null, h('strong', null, b)))))),
-          h('div', { class: 'row' },
-            sy ? btn(`Exportar ${sy.name}`, exportYear) : null,
-            btn('Exportar todos os anos', exportAll, 'primary'))),
-        h('div', { class: 'card' },
-          h('h3', null, 'Importar'),
-          h('p', { class: 'muted' }, 'Escolha um arquivo JSON exportado por esta aplicação (ou arraste-o para a janela).'),
-          h('div', { class: 'field' },
-            h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'replace', onchange: () => { ui.importMode = 'replace'; } }), 'Substituir todos os dados'),
-            h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'merge', onchange: () => { ui.importMode = 'merge'; } }), 'Mesclar (atualiza itens com o mesmo id, mantém os demais)')),
-          h('input', { type: 'file', accept: '.json,application/json', onchange: e => { const f = e.target.files[0]; if (f) importFile(f, ui.importMode); e.target.value = ''; } }),
-          r ? h('div', { style: { marginTop: '10px' } },
-            r.errors.length ? h('div', { class: 'alert error' }, h('strong', null, 'Não foi possível importar:'), h('ul', null, r.errors.map(x => h('li', null, x)))) : null,
-            r.done ? h('div', { class: 'alert ok' }, r.done) : null,
-            r.warnings.length ? h('div', { class: 'alert warn' }, h('strong', null, 'Avisos:'), h('ul', null, r.warnings.map(x => h('li', null, x)))) : null) : null),
-        h('div', { class: 'card' },
-          h('h3', null, 'Dados de exemplo'),
-          h('p', { class: 'muted' }, 'Uma escola fictícia com 4 turmas, 10 matérias (mais Flex), 13 professores e 2 espaços (quadra e laboratório), incluindo a regra "Maria só pode dar aula às terças às 15h e às quintas às 17h".'),
-          btn('Carregar dados de exemplo', loadSample),
-          h('h3', { style: { marginTop: '20px' } }, 'Apagar tudo'),
-          h('p', { class: 'muted' }, 'Remove todos os dados deste navegador. Exporte antes se quiser guardar.'),
-          btn('Apagar todos os dados', () => { if (confirm('Apagar TODOS os dados? Esta ação não pode ser desfeita.')) { data = E.emptyData(); undoStack.length = 0; ui.report = null; commit('Dados apagados'); } }, 'danger'))),
-      h('div', { class: 'card', style: { marginTop: '14px' } },
-        h('h3', { style: { marginTop: 0 } }, 'Modelo de dados (JSON)'),
-        h('pre', { class: 'code' }, MODEL_DOC)));
+    return h('div', { class: 'grid2 settings-grid' },
+      formPanel('Exportar', null,
+        h('p', { class: 'muted' }, 'Arquivo JSON com anos letivos, espaços, matérias, turmas, professores, eventos, regras e grades.'),
+        h('table', { class: 'plain', style: { marginBottom: '12px' } },
+          h('thead', null, h('tr', null, h('th', null, ''), h('th', null, sy ? sy.name : 'Ano selecionado'), h('th', null, 'Todos os anos'))),
+          h('tbody', null, counts.map(([l, a, b]) => h('tr', null, h('td', null, l), h('td', null, a), h('td', null, h('strong', null, b)))))),
+        h('div', { class: 'row' },
+          sy ? btn(`Exportar ${sy.name}`, exportYear) : null,
+          btn('Exportar todos os anos', exportAll, 'primary'))),
+      formPanel('Importar', null,
+        h('p', { class: 'muted' }, 'Arquivo JSON exportado por esta aplicação. Também é possível arrastá-lo para a janela.'),
+        h('div', { class: 'field' },
+          h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'replace', onchange: () => { ui.importMode = 'replace'; } }), 'Substituir todos os dados'),
+          h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'merge', onchange: () => { ui.importMode = 'merge'; } }), 'Mesclar (atualiza itens com o mesmo id, mantém os demais)')),
+        h('input', { type: 'file', accept: '.json,application/json', style: { marginTop: '10px' }, onchange: e => { const f = e.target.files[0]; if (f) importFile(f, ui.importMode); e.target.value = ''; } }),
+        r ? h('div', { style: { marginTop: '10px' } },
+          r.errors.length ? h('div', { class: 'alert error' }, h('strong', null, 'Não foi possível importar:'), h('ul', null, r.errors.map(x => h('li', null, x)))) : null,
+          r.done ? h('div', { class: 'alert ok' }, r.done) : null,
+          r.warnings.length ? h('div', { class: 'alert warn' }, h('strong', null, 'Avisos:'), h('ul', null, r.warnings.map(x => h('li', null, x)))) : null) : null));
+  }
+  function settingsMaintenance() {
+    return h('div', { class: 'grid2 settings-grid' },
+      formPanel('Dados de exemplo', null,
+        h('p', { class: 'muted' }, 'Uma escola fictícia com 4 turmas, 10 matérias (mais Flex), 13 professores, 2 espaços e 3 eventos.'),
+        btn('Carregar dados de exemplo', loadSample)),
+      formPanel('Apagar tudo', null,
+        h('p', { class: 'muted' }, 'Remove todos os dados deste navegador. Exporte antes se quiser guardar.'),
+        btn('Apagar todos os dados', () => { if (confirm('Apagar TODOS os dados? Esta ação não pode ser desfeita.')) { data = E.emptyData(); undoStack.length = 0; ui.report = null; commit('Dados apagados'); } }, 'danger')));
+  }
+  function settingsModel() {
+    return formPanel('Modelo de dados (JSON)', null, h('pre', { class: 'code settings-code' }, MODEL_DOC));
   }
 
   const MODEL_DOC = `{
@@ -4728,15 +4744,16 @@ prefer/avoid → "weight".`;
     e.preventDefault(); dragDepth = 0; hint().classList.remove('on');
     const f = e.dataTransfer.files[0];
     if (!f) return;
-    ui.tab = 'data'; render();
+    ui.tab = 'settings'; ui.settingsTab = 'io'; render();
     importFile(f, ui.importMode);
   });
 
   // Start on the most useful tab.
   const fromHash = location.hash.slice(1);
   if (VIEWS[fromHash]) ui.tab = fromHash;
+  else if (fromHash === 'data') ui.tab = 'settings';
   else if (data.timetables.length) ui.tab = 'calendars';
-  else if (!data.schoolYears.length) ui.tab = 'data';
+  else if (!data.schoolYears.length) ui.tab = 'settings';
   render();
 })();
 </script>
