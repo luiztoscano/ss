@@ -671,7 +671,7 @@
   @media print {
     body.print-report { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body.print-report main.container { max-width: none; padding: 0; }
-    body.print-report .report-nav, body.print-report .report-tools, body.print-report #modals, body.print-report #toasts { display: none !important; }
+    body.print-report .report-nav, body.print-report .report-tools, body.print-report #modals, body.print-report #toasts, body.print-report .help-tip { display: none !important; }
     body.print-report .reports { display: block; height: auto; min-height: 0; }
     body.print-report .report-body { border: 0; box-shadow: none; overflow: visible; }
     body.print-report .report-scroll { overflow: visible; padding: 0; }
@@ -5542,10 +5542,14 @@ const SAMPLE_DATA = {
   // Each report has a title, filters (in a bar that is not printed) and its content; "Imprimir" prints the content
   // alone (A4; landscape for the grids), which also makes a PDF. Hours use Configurações › Parâmetros › Duração da aula.
   const REPORTS = [
-    ['matrix', 'Cumprimento da matriz', 'Aulas previstas, alocadas e no ano, por turma e matéria.'],
-    ['teachers', 'Carga docente', 'Aulas por semana e no ano de cada professor(a), com ocupação, dias e janelas.'],
-    ['rooms', 'Ocupação dos espaços', 'Uso semanal e no ano de cada espaço.'],
-    ['grids', 'Grades para impressão', 'Grades semanais de várias turmas ou professores, uma por página.'],
+    ['matrix', 'Cumprimento da matriz', 'Aulas previstas, alocadas e no ano, por turma e matéria.',
+      'Para a coordenação: confere se cada turma recebe as aulas semanais que a matriz prevê e quantas aulas e horas terá no ano. Use antes de publicar a grade e para prestar contas da carga horária.'],
+    ['teachers', 'Carga docente', 'Aulas por semana e no ano de cada professor(a), com ocupação, dias e janelas.',
+      'Para a direção e a coordenação: mostra a carga de cada professor(a), se passa do máximo, quantos dias vem à escola e quantas janelas tem. Ajuda em contratos, folha e ajustes da grade.'],
+    ['rooms', 'Ocupação dos espaços', 'Uso semanal e no ano de cada espaço.',
+      'Para a direção e a operação: mostra quanto cada espaço físico, como laboratório e quadra, é usado e qual dia é o mais cheio. Ajuda a planejar reservas, manutenção e novos espaços.'],
+    ['grids', 'Grades para impressão', 'Grades semanais de várias turmas ou professores, uma por página.',
+      'Para professores, alunos e murais: imprime as grades semanais escolhidas, uma por página, em paisagem.'],
   ];
   const lessonMinutes = () => (data.settings && data.settings.lessonMinutes) || 50;
   // Lessons → hours of the parameter ("12h30").
@@ -5590,12 +5594,12 @@ const SAMPLE_DATA = {
       h('nav', { class: 'card settings-nav report-nav' }, REPORTS.map(([id, label]) =>
         h('button', { class: ui.reportTab === id ? 'on' : '', onclick: () => { ui.reportTab = id; render(); } }, label))),
       h('div', { class: 'card report-body' },
-        h('div', { class: 'report-tools' }, built.filters || null, h('span', { class: 'spacer' }),
+        h('div', { class: 'report-tools' }, cur[0] === 'grids' ? withHelp(h('strong', null, cur[1]), cur[3]) : null, built.filters || null, h('span', { class: 'spacer' }),
           btn('Imprimir', () => printReport(cur[0] === 'grids'), 'primary')),
         h('div', { class: 'report-scroll', 'data-scroll-key': 'report-' + cur[0] },
           h('div', { class: 'report-doc' + (cur[0] === 'grids' ? ' report-grids' : '') },
             cur[0] === 'grids' ? null : h('div', { class: 'report-head' },
-              h('div', null, h('h2', null, cur[1]), h('p', { class: 'muted' }, cur[2])),
+              h('div', null, h('h2', null, withHelp(cur[1], cur[3])), h('p', { class: 'muted' }, cur[2])),
               h('div', { class: 'report-meta' }, h('strong', null, sy.name), h('span', null, `Gerado em ${stamp}`),
                 h('span', null, `Aula de ${lessonMinutes()} min`))),
             built.body))));
