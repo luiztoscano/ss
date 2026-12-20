@@ -4942,6 +4942,13 @@ const SAMPLE_DATA = {
   function loadSample() {
     if ((data.schoolYears.length || data.subjects.length) && !confirm('Substituir os dados atuais pelos dados de exemplo?')) return;
     data = E.normalizeData(clone(SAMPLE_DATA)).data;
+    // The sample comes with its timetables and event times generated (same seed as exemplo-dados.json).
+    for (const sy of data.schoolYears) {
+      const g = E.generate(data, { schoolYearId: sy.id, seed: 2027, placeEvents: true });
+      (g.events || []).forEach(x => { const ev = find(data.events, x.id); if (ev) ev.placements = x.placements; });
+      const at = new Date().toISOString();
+      data.timetables.push(...g.timetables.map(t => ({ ...t, generatedAt: at })));
+    }
     undoStack.length = 0;
     ui.schoolYearId = null; ui.report = null;
     commit('Dados de exemplo carregados');
