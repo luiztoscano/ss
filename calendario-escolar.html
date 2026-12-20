@@ -388,6 +388,8 @@
   .day-flag.ta b { color: #b5650d; }
   .day-flag.bad { background: #fdecea; color: #7d1818; }
   .day-flag.bad b { color: #c0392b; }
+  /* Lessons and events of the day outside the Calendário filter. */
+  .day-lesson.dim { opacity: .35; }
   .day-lesson.is-ta { box-shadow: inset 3px 0 0 #f0a54a; padding-left: 8px; }
   .day-lesson.is-bad { box-shadow: inset 3px 0 0 #d0453a; padding-left: 8px; }
   .day-lesson.cancelled .day-flag { text-decoration: none; }
@@ -403,6 +405,10 @@
   .dnd-bar { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 5px 12px; margin-bottom: 4px; border-radius: 10px; background: #fbfbfe; border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
   .dnd-bar .dnd-msg { flex: 1; }
   .dnd-bar .dnd-msg:empty + .grid-stamp { border-left: 0; }
+  .grid-head { min-height: 40px; }
+  .grid-head .grid-title { font: 400 17px var(--font-head); color: var(--text); white-space: nowrap; }
+  .grid-head .cal-pill { flex: none; }
+  .grid-head:is(.ok, .bad, .info) :is(.grid-title, .cal-pill) { display: none; }
   .grid-stamp { margin-left: auto; padding-left: 12px; border-left: 1px solid var(--border); color: var(--muted); white-space: nowrap; font-size: 12px; }
   .dnd-bar.ok { background: #e9f6ec; border-color: #bfe3c8; color: #1f6a31; }
   .dnd-bar.bad { background: #fdecec; border-color: #f3c3c3; color: #9f1d1d; }
@@ -518,7 +524,6 @@
   .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 8px 0 12px; flex-wrap: wrap; }
   .legend { align-items: center; } .legend .cal-pill { margin-left: auto; font-style: normal; }
   table.timetable thead th.corner { text-align: left; padding: 0 4px 4px 0; vertical-align: bottom; letter-spacing: normal; text-transform: none; }
-  th.corner .cal-pill { display: inline-block; max-width: 92px; white-space: normal; line-height: 1.25; text-align: center; }
   .legend .lg-conflict::before { box-shadow: inset 0 0 0 2px #d0453a; border-color: transparent; background: #fff; }
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); border: 1px solid var(--border); }
 
@@ -568,15 +573,15 @@
   .drop-hint { position: fixed; inset: 0; border: 4px dashed var(--eleva-orange); background: rgba(246,147,36,.08); display: none; align-items: center; justify-content: center; font: 400 24px var(--font-head); color: var(--eleva-orange-dark); z-index: 150; pointer-events: none; }
   .drop-hint.on { display: flex; }
   @media (max-width: 900px) { .annual { grid-template-columns: 1fr; height: auto; } .months-scroll { overflow: visible; } .two-col { grid-template-columns: 1fr; } .side-card { min-height: 0; } .side-inner { position: static; } .cal-toolbar { position: static; } .stats { grid-template-columns: 1fr 1fr; } .action-options { grid-template-columns: 1fr; } .grid3, .grid2 { grid-template-columns: 1fr; } nav.tabs { justify-content: flex-start; } }
-  .print-title { display: none; }
   @media print {
     body.print-grid { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body.print-grid main.container { max-width: none; padding: 0; }
-    body.print-grid main section > :not(.two-col), body.print-grid .two-col.cal > :not(.tt-wrap), body.print-grid .dnd-bar,
+    body.print-grid main section > :not(.two-col), body.print-grid .two-col.cal > :not(.tt-wrap), body.print-grid .dnd-msg,
     body.print-grid #modals, body.print-grid #toasts { display: none !important; }
     body.print-grid .two-col.cal { display: block; }
     body.print-grid .tt-wrap { border: 0; box-shadow: none; padding: 0; overflow: visible; }
-    body.print-grid .print-title { display: block; font: 400 15px var(--font-head); margin: 0 0 2mm 4px; height: 6mm; }
+    body.print-grid .grid-head { background: none; border: 0; padding: 0 4px; margin: 0 0 2mm; min-height: 0; height: 6mm; }
+    body.print-grid .grid-head .grid-title { font-size: 15px; }
     /* A4 landscape minus margins (194mm), the title and the header row: lesson rows share the rest. */
     body.print-grid table.timetable { min-width: 0; page-break-inside: avoid; }
     body.print-grid table.timetable thead th { height: 6mm; padding: 0 4px; }
@@ -2588,7 +2593,7 @@ const SAMPLE_DATA = {
   let data = loadData();
   const ui = {
     tab: 'schoolYears', schoolYearId: null, calView: 'class', classId: null, teacherId: null,
-    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualClassId: null, annualDate: null, annualTab: 'day', revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
+    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualClassId: null, annualDate: null, annualTab: 'day', annualFilter: 'all', annualFilterIds: {}, revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
   };
   const modals = [];
 
@@ -4216,13 +4221,18 @@ const SAMPLE_DATA = {
       }))));
   }
 
-  function timetable(cal, cellFn, corner = null) {
+  // Header of a grid, on screen and in print: what it is (class, teacher…), the class calendar and the stamp.
+  // While a lesson is dragged it shows the feedback of the drag instead (see enableDragAndDrop).
+  function timetable(cal, cellFn, head = {}) {
     const ts = E.sortTimeSlots(cal.timeSlots);
     const wds = [...cal.weekdays].sort((a, b) => a - b);
     const rows = ts.filter(t => !t.reserved).length, reserved = ts.length - rows;
-    return h('div', { class: 'tt-wrap card' }, h('div', { class: 'print-title' }, gridTitle),
+    return h('div', { class: 'tt-wrap card' },
+      h('div', { class: 'dnd-bar grid-head' },
+        h('span', { class: 'grid-title' }, gridTitle), head.pill || null,
+        h('span', { class: 'dnd-msg' }), head.stamp ? h('span', { class: 'grid-stamp' }, head.stamp) : null),
       h('table', { class: 'timetable', style: { '--rows': rows, '--reserved': reserved } },
-      h('thead', null, h('tr', null, h('th', { class: 'time corner' }, corner), wds.map(w => h('th', null, E.weekdayName(w))))),
+      h('thead', null, h('tr', null, h('th', { class: 'time corner' }), wds.map(w => h('th', null, E.weekdayName(w))))),
       h('tbody', null, ts.map(t => t.reserved
         ? h('tr', { class: 'reserved-row' }, h('th', { class: 'time' }, `${t.start}–${t.end}`),
           h('td', { colspan: wds.length }, h('div', { class: 'reserved-band', title: 'Horário reservado: não recebe aulas' }, t.label || 'Reservado')))
@@ -4281,6 +4291,8 @@ const SAMPLE_DATA = {
     const groupCols = groupColumns(coverage);
     const evs = weeklyOccurrences(sy, ev => ev.classIds.includes(cls.id));
     const clsCal = calOfClass(sy, cls.id);
+    const stamp = cal && cal.generatedAt
+      ? `Gerado em ${new Date(cal.generatedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : cal ? 'Editado manualmente' : 'Ainda não gerado';
     const grid = timetable(clsCal, (w, t) => {
       const here = allocs.filter(x => Number(x.slot.weekday) === w && x.slot.timeSlotId === t.id);
       const box = a => lessonBox(a, isFlex(a) ? flexLines(a) : withRoom(a.subjectId, a.teacherId ? nameOf(data.teachers, a.teacherId) : 'sem professor'), issueIds.has(a.id), () => openAllocationEditor(sy, cls.id, w, t.id, a.id), true);
@@ -4288,11 +4300,8 @@ const SAMPLE_DATA = {
       if (!here.length && !evHere.length) return h('div', { class: 'free-cell', onclick: () => openAllocationEditor(sy, cls.id, w, t.id), title: 'Adicionar aula' }, '+');
       const boxes = [...here.map(box), ...evHere];
       return boxes.length === 1 ? boxes[0] : h('div', { class: 'lesson-stack' }, boxes);
-    }, sy.calendars.length > 1 ? h('span', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, clsCal.name) : null);
-    const stamp = cal && cal.generatedAt
-      ? `Gerado em ${new Date(cal.generatedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : cal ? 'Editado manualmente' : 'Ainda não gerado';
-    const bar = h('div', { class: 'dnd-bar' }, h('span', { class: 'dnd-msg' }, dndIdle()), h('span', { class: 'grid-stamp' }, stamp));
-    grid.prepend(bar);
+    }, { stamp, pill: sy.calendars.length > 1 ? h('span', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, clsCal.name) : null });
+    const bar = grid.querySelector('.grid-head');
     if (allocs.length) enableDragAndDrop(grid, bar, sy, cls);
     const summary = () => h('div', null,
         h('table', { class: 'plain' },
@@ -4379,7 +4388,7 @@ const SAMPLE_DATA = {
     let drag = null; // { id, alloc, results: Map(key -> evaluateMove result) }
     const cells = () => [...table.querySelectorAll('td[data-wd]')];
     const keyOf = td => `${td.dataset.wd}|${td.dataset.ts}`;
-    const setBar = (cls_, text) => { bar.className = 'dnd-bar' + (cls_ ? ' ' + cls_ : ''); bar.querySelector('.dnd-msg').textContent = text; };
+    const setBar = (cls_, text) => { bar.className = 'dnd-bar grid-head' + (cls_ ? ' ' + cls_ : ''); bar.querySelector('.dnd-msg').textContent = text; };
     const describe = (td, r) => {
       const where = slotLabel(td.dataset.wd, td.dataset.ts);
       const what = drag.subject;
@@ -4795,9 +4804,41 @@ const SAMPLE_DATA = {
     const shortDate = iso => `${Number(iso.slice(8))} ${monthShort(iso)}`;
     const offDays = breaks.reduce((n, g) => n + g.workdays, 0);
 
+    // Highlight filter: "Todos" shows every school day as before; the others keep the colors only on the days
+    // where the chosen teacher, subject, room or event is in the class, and leave the other days white.
+    const lessonParts = l => [l, ...(l.items || [])];
+    const roomOf = id => (find(data.subjects, id) || {}).roomId || null;
+    const weekParts = cal.allocations.flatMap(lessonParts);
+    const classEvents = [...onceEvents, ...weeklyEvents];
+    const byName = (list, ids) => [...new Set(ids)].filter(Boolean).map(id => find(list, id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const FILTERS = {
+      teacher: { label: 'Professor(a)', options: byName(data.teachers, weekParts.map(x => x.teacherId)),
+        lesson: (l, id) => lessonParts(l).some(x => x.teacherId === id), event: (e, id) => e.teacherIds.includes(id) },
+      subject: { label: 'Matéria', options: byName(data.subjects, weekParts.map(x => x.subjectId)),
+        lesson: (l, id) => lessonParts(l).some(x => x.subjectId === id), event: () => false },
+      room: { label: 'Espaço', options: byName(data.rooms, [...weekParts.map(x => roomOf(x.subjectId)), ...classEvents.map(ev => ev.roomId)]),
+        lesson: (l, id) => lessonParts(l).some(x => roomOf(x.subjectId) === id), event: (e, id) => e.roomId === id },
+      event: { label: 'Eventos', options: [{ id: '', name: 'Todos os eventos' }, ...classEvents],
+        lesson: () => false, event: (e, id) => !id || e.eventId === id },
+    };
+    const filter = FILTERS[ui.annualFilter] || null;
+    if (!filter) ui.annualFilter = 'all';
+    let filterId = filter ? ui.annualFilterIds[ui.annualFilter] : null;
+    if (filter && !filter.options.some(o => o.id === filterId)) filterId = ui.annualFilterIds[ui.annualFilter] = filter.options[0] ? filter.options[0].id : null;
+    const filterName = filter ? ((filter.options.find(o => o.id === filterId) || {}).name || '') : '';
+    // What the filter keeps on a day: matching lessons that happen and matching events.
+    const hits = d => !filter ? null : {
+      lessons: d.lessons.filter(l => !l.cancelledBy && filterId != null && filter.lesson(l, filterId)),
+      events: (d.events || []).filter(e => filterId != null && filter.event(e, filterId)) };
+
     const kpi = (v, l, title) => h('div', { class: 'sy-stat', title }, h('strong', null, v), h('span', null, l));
     const toolbar = h('div', { class: 'cal-toolbar card' },
       selectEl(classes.map(c => ({ value: c.id, label: c.name })), ui.annualClassId, v => { ui.annualClassId = v; render(); }, { title: 'Turma' }),
+      h('div', { class: 'seg' }, [['all', 'Todos'], ...Object.entries(FILTERS).map(([k, f]) => [k, f.label])].map(([k, label]) =>
+        h('button', { class: ui.annualFilter === k ? 'on' : '', onclick: () => { ui.annualFilter = k; render(); } }, label))),
+      filter ? (filter.options.length
+        ? selectEl(filter.options.map(o => ({ value: o.id, label: o.name })), filterId, v => { ui.annualFilterIds[ui.annualFilter] = v; render(); }, { title: filter.label })
+        : h('span', { class: 'muted' }, 'Nada nesta turma.')) : null,
       h('span', { class: 'spacer' }),
       menuButton('annual-export', 'Exportar', [
         { label: 'Aulas do ano (JSON)', hint: 'Todas as aulas da turma, dia a dia', onClick: exportAnnual },
@@ -4811,11 +4852,11 @@ const SAMPLE_DATA = {
     const monthsCard = h('div', { class: 'months-card' },
       statsPanel,
       h('div', { class: 'legend' },
-        h('span', { style: { '--c': '#fff0dc' } }, 'dia letivo (nº de aulas)'),
-        h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
+        h('span', { style: { '--c': '#fff0dc' } }, !filter ? 'dia letivo (nº de aulas)' : ui.annualFilter === 'event' ? `com ${filterId ? filterName : 'evento'} (nº de eventos)` : `com ${filterName} (nº de aulas)`),
+        filter ? null : h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
         h('span', { style: { '--c': '#ebe2fa' } }, 'evento'),
         datedIssues.length ? h('span', { class: 'lg-conflict' }, 'conflito') : null,
-        h('span', { style: { '--c': '#fff' } }, 'sem aula'),
+        h('span', { style: { '--c': '#fff' } }, filter ? 'demais dias' : 'sem aula'),
         sy.calendars.length > 1 ? h('em', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, clsCal.name) : null),
       h('div', { class: 'months-scroll', 'data-scroll-key': 'annual-months' },
         h('div', { class: 'months' }, [...months.entries()].map(([ym, days]) => monthCard(ym, days)))));
@@ -4857,13 +4898,15 @@ const SAMPLE_DATA = {
     function dayCell(d) {
       const n = Number(d.date.slice(8));
       if (d.out) return h('div', { class: 'day off' }, n);
-      const kind = d.isSchoolDay ? 'school' : d.holiday && clsCal.weekdays.includes(d.weekday) ? 'holiday' : 'off';
-      const live = d.lessons.filter(l => !l.cancelledBy).length;
-      const once = (d.events || []).filter(e => e.date);
-      const bad = datedIssues.some(i => i.date === d.date) || d.lessons.some(l => l.roomTakenBy);
+      const hit = hits(d);
+      const shown = !hit || hit.lessons.length || hit.events.length;
+      const kind = !shown ? 'off' : d.isSchoolDay ? 'school' : d.holiday && clsCal.weekdays.includes(d.weekday) ? 'holiday' : 'off';
+      const live = !hit ? d.lessons.filter(l => !l.cancelledBy).length : ui.annualFilter === 'event' ? hit.events.length : hit.lessons.length;
+      const once = !shown ? [] : (hit ? hit.events : d.events || []).filter(e => e.date);
+      const bad = shown && (datedIssues.some(i => i.date === d.date) || d.lessons.some(l => l.roomTakenBy));
       return h('div', { class: `day ${kind}${d.date === ui.annualDate ? ' sel' : ''}${once.length ? ' event' : ''}${bad ? ' conflict' : ''}`,
         title: [d.holiday, d.isSchoolDay ? `${live} aulas` : '', ...once.map(e => e.name)].filter(Boolean).join(' · '),
-        onclick: () => select(d.date) }, h('b', null, n), d.isSchoolDay ? h('i', null, live) : null);
+        onclick: () => select(d.date) }, h('b', null, n), d.isSchoolDay && shown ? h('i', null, live) : null);
     }
     // Highlighted note under a lesson or event of the day: kind '' (neutral), 'ta' or 'bad'.
     function dayFlag(kind, label, text) { return h('div', { class: 'day-flag ' + kind }, h('b', null, label), h('span', null, text)); }
@@ -4873,6 +4916,7 @@ const SAMPLE_DATA = {
       return r ? r.name : 'Espaço';
     }
     function dayDetail(d) {
+      const hit = hits(d);
       const at = new Date(`${d.date}T12:00:00Z`);
       const date = at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
       const weekday = capitalize(at.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' }));
@@ -4887,7 +4931,7 @@ const SAMPLE_DATA = {
           h('button', { class: 'day-nav', disabled: !next, title: 'Próximo dia letivo', 'aria-label': 'Próximo dia letivo', onclick: () => go(next) }, chevron('M6 3l5 5-5 5'))),
         d.holiday ? h('div', { class: 'alert error' }, d.holiday) : null,
         d.lessons.length || (d.events || []).length ? h('div', { class: 'day-lessons' }, [
-          ...d.lessons.map(l => ({ start: l.timeSlot.start, el: h('div', { class: 'day-lesson' + (l.cancelledBy ? ' cancelled' : '') + (l.roomTakenBy ? ' is-bad' : l.teacherAway ? ' is-ta' : '') },
+          ...d.lessons.map(l => ({ start: l.timeSlot.start, el: h('div', { class: 'day-lesson' + (l.cancelledBy ? ' cancelled' : '') + (l.roomTakenBy ? ' is-bad' : l.teacherAway ? ' is-ta' : '') + (hit && !hit.lessons.includes(l) ? ' dim' : '') },
             h('span', { class: 'time' }, `${l.timeSlot.start}–${l.timeSlot.end}`),
             h('div', null, subjectTag(l.subjectId),
               h('div', { class: 'who' }, isFlex(l) ? flexSummary(l) : l.teacherId ? nameOf(data.teachers, l.teacherId) : 'sem professor'),
@@ -4896,7 +4940,7 @@ const SAMPLE_DATA = {
               l.roomTakenBy ? dayFlag('bad', 'Conflito', `${l.roomTakenBy} usa ${roomOfLesson(l)} neste horário`) : null)) })),
           ...(d.events || []).map(e => {
             const probs = e.date ? datedIssues.filter(i => i.eventId === e.eventId && i.date === d.date).flatMap(i => i.messages) : [];
-            return { start: e.start, el: h('div', { class: 'day-lesson' + (probs.length ? ' is-bad' : '') },
+            return { start: e.start, el: h('div', { class: 'day-lesson' + (probs.length ? ' is-bad' : '') + (hit && !hit.events.includes(e) ? ' dim' : '') },
               h('span', { class: 'time' }, `${e.start}–${e.end}`),
               h('div', null, eventTag(find(data.events, e.eventId) || { name: e.name, color: e.color }),
                 h('div', { class: 'who' }, !e.date ? 'Evento semanal' : e.mine ? 'Evento nesta data' : 'Evento dos professores'),
