@@ -519,7 +519,12 @@
       "elective": false,
       "group": {
         "regular": true,
-        "elective": false
+        "elective": false,
+        "subjectIds": [
+          "subj-por",
+          "subj-mat",
+          "subj-ing"
+        ]
       }
     },
     {
@@ -532,7 +537,12 @@
       "elective": false,
       "group": {
         "regular": false,
-        "elective": true
+        "elective": true,
+        "subjectIds": [
+          "subj-rob",
+          "subj-ia",
+          "subj-prog"
+        ]
       }
     },
     {
@@ -545,7 +555,12 @@
       "elective": false,
       "group": {
         "regular": false,
-        "elective": true
+        "elective": true,
+        "subjectIds": [
+          "subj-tea",
+          "subj-cin",
+          "subj-mus"
+        ]
       }
     },
     {
