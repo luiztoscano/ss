@@ -522,15 +522,36 @@
   .legend .lg-conflict::before { box-shadow: inset 0 0 0 2px #d0453a; border-color: transparent; background: #fff; }
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); border: 1px solid var(--border); }
 
-  .settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
-  .settings-nav { padding: 8px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--header-h, 72px) + 16px); }
+  /* Settings fill the window: the menu and the body take the whole height, the panels stretch inside. */
+  main.container:has(.settings) { padding-bottom: 24px; }
+  .settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; min-height: 420px;
+    height: calc(100vh - var(--header-h, 68px) - var(--footer-h, 44px) - 48px); }
+  .settings-nav { padding: 8px; display: flex; flex-direction: column; gap: 2px; }
   .settings-nav button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 10px 12px; cursor: pointer; font: 500 14px var(--font-body); color: var(--muted); }
   .settings-nav button:hover { background: #f6f6fa; color: var(--text); }
   .settings-nav button.on { background: #fff4e6; color: var(--text); box-shadow: inset 3px 0 0 var(--eleva-orange); }
-  .settings-grid { align-items: start; }
+  .settings-body { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+  .settings-body > * { flex: 1; min-height: 0; }
   .settings-grid .form-panel { margin-top: 0; }
-  .settings-code { max-height: calc(100vh - var(--header-h, 68px) - var(--footer-h, 44px) - 150px); margin: 0; }
+  .settings-body > .form-panel { margin-top: 0; display: flex; flex-direction: column; }
+  .settings-io { display: flex; flex-direction: column; gap: 12px; }
+  .settings-io .alert { margin: 0; }
+  .settings-io > .settings-grid { flex: 1; min-height: 0; }
+  .io-mode { gap: 18px; }
+  .settings-io > .settings-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .settings-grid .form-panel { display: flex; flex-direction: column; min-height: 0; }
+  .dropzone { flex: 1; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+    border: 2px dashed var(--border); border-radius: 10px; background: #fff; text-align: center; transition: border-color .15s, background .15s; }
+  .dropzone:hover, .dropzone.over { border-color: var(--eleva-orange); background: #fff8ef; }
+  .dropzone input { display: none; }
+  .io-text.prompt-ask { font: 14px/1.5 var(--font-body); }
+  .io-text { flex: 1; min-height: 120px; width: 100%; resize: none; font: 12px/1.5 ui-monospace, Menlo, monospace; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+  .settings-code { flex: 1; min-height: 0; overflow: auto; margin: 0; }
   pre.code { background: var(--eleva-ink); color: #f1e6d4; padding: 16px; border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.55; }
+  pre.io-code { flex: 1; min-height: 0; margin: 0; }
+  pre.io-code.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .hl-key { color: #9cdcfe; } .hl-str { color: #e9a87c; } .hl-num { color: #b5cea8; } .hl-lit { color: #6fb3f2; }
+  .hl-pun { color: #8f8a80; } .hl-com { color: #7fa86b; font-style: italic; } .hl-tag { color: #f6a24a; font-weight: 600; } .hl-head { color: #ffd479; font-weight: 700; }
   #toasts { position: fixed; bottom: 64px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
   .toast { background: var(--eleva-ink); color: #fff; padding: 11px 16px; border-radius: 10px; box-shadow: var(--shadow); max-width: 420px; border-left: 4px solid var(--eleva-orange); }
   .toast.error { background: var(--danger); border-left-color: #fff; }
@@ -2553,7 +2574,7 @@ const SAMPLE_DATA = {
   let data = loadData();
   const ui = {
     tab: 'schoolYears', schoolYearId: null, calView: 'class', classId: null, teacherId: null,
-    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualClassId: null, annualDate: null, annualTab: 'day', revealMonth: null, importMode: 'replace', importResult: null, settingsTab: 'io',
+    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualClassId: null, annualDate: null, annualTab: 'day', revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
   };
   const modals = [];
 
@@ -4978,39 +4999,238 @@ const SAMPLE_DATA = {
     reader.readAsText(file);
   }
 
-  const SETTINGS = [['io', 'Importar e exportar'], ['maintenance', 'Manutenção'], ['model', 'Modelo de dados']];
+  const SETTINGS = [['export', 'Exportar'], ['import', 'Importar'], ['prompts', 'Prompts'], ['maintenance', 'Manutenção'], ['model', 'Modelo de dados']];
   function viewSettings() {
-    const cur = SETTINGS.some(([id]) => id === ui.settingsTab) ? ui.settingsTab : 'io';
-    const body = { io: settingsIO, maintenance: settingsMaintenance, model: settingsModel }[cur];
+    const cur = SETTINGS.some(([id]) => id === ui.settingsTab) ? ui.settingsTab : 'export';
+    const body = { export: settingsExport, import: settingsImport, prompts: settingsPrompts, maintenance: settingsMaintenance, model: settingsModel }[cur];
     return h('section', { class: 'settings' },
       h('nav', { class: 'card settings-nav' }, SETTINGS.map(([id, label]) =>
         h('button', { class: cur === id ? 'on' : '', onclick: () => { ui.settingsTab = id; render(); } }, label))),
       h('div', { class: 'card settings-body' }, body()));
   }
-  function settingsIO() {
+  // Syntax highlighting for the JSON shown in Configurações (no library): keys, strings, numbers,
+  // true/false/null, punctuation and // comments (used by the commented data model).
+  const escHtml = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const JSON_TOKEN = /("(?:[^"\\\n]|\\.)*")(\s*:)?|(\/\/[^\n]*)|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|([{}\[\],])/g;
+  function highlightJson(text) {
+    let out = '', last = 0;
+    text.replace(JSON_TOKEN, (m, str, colon, comment, word, num, punct, at) => {
+      out += escHtml(text.slice(last, at));
+      out += str ? `<span class="${colon ? 'hl-key' : 'hl-str'}">${escHtml(str)}</span>${colon ? escHtml(colon) : ''}`
+        : comment ? `<span class="hl-com">${escHtml(comment)}</span>`
+        : word ? `<span class="hl-lit">${word}</span>`
+        : num ? `<span class="hl-num">${num}</span>`
+        : `<span class="hl-pun">${punct}</span>`;
+      last = at + m.length;
+      return m;
+    });
+    return out + escHtml(text.slice(last));
+  }
+  // The LLM prompt: section tags and the title stand out; the data block and the data model get JSON colors.
+  function highlightPrompt(text) {
+    let mode = '';
+    return text.split('\n').map(line => {
+      if (/^```json$/.test(line)) { mode = 'json'; return `<span class="hl-com">${line}</span>`; }
+      if (mode === 'json' && line === '```') { mode = ''; return `<span class="hl-com">${line}</span>`; }
+      if (/^<modelo_de_dados>$/.test(line)) { mode = 'model-intro'; return `<span class="hl-tag">${escHtml(line)}</span>`; }
+      if (/^<\/?[a-z_]+>$/.test(line)) { mode = ''; return `<span class="hl-tag">${escHtml(line)}</span>`; }
+      if (/^# /.test(line)) return `<span class="hl-head">${escHtml(line)}</span>`;
+      if (mode === 'model-intro') { if (line.startsWith('{')) mode = 'json'; else return escHtml(line); }
+      return mode === 'json' ? highlightJson(line) : escHtml(line);
+    }).join('\n');
+  }
+  const codeView = (html, cls = '') => { const el = h('pre', { class: 'code io-code ' + cls }); el.innerHTML = html; return el; };
+  // Copies text to the clipboard, falling back to a hidden selection where the API is not allowed (file://).
+  function copyText(text, done) {
+    const bySelection = () => {
+      const t = h('textarea', { style: { position: 'fixed', opacity: '0' } }); t.value = text; document.body.append(t); t.select();
+      const ok = document.execCommand && document.execCommand('copy'); t.remove();
+      toast(ok ? done : 'Não foi possível copiar. Selecione o texto e copie com Ctrl+C (⌘C).', ok ? '' : 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(done), bySelection);
+    else bySelection();
+  }
+  // Export the selected year or every year: as a file, or as JSON shown here and copied to the clipboard.
+  function settingsExport() {
     const sy = currentSchoolYear();
-    const inYear = k => sy ? data[k].filter(x => x.schoolYearId === sy.id).length : 0;
-    const counts = [['Anos letivos', '—', data.schoolYears.length], ...[['Espaços', 'rooms'], ['Matérias', 'subjects'], ['Turmas', 'classes'], ['Professores', 'teachers'], ['Eventos', 'events'], ['Grades', 'timetables']].map(([l, k]) => [l, inYear(k), data[k].length])];
+    const scope = sy && ui.exportScope === 'year' ? 'year' : 'all';
+    const payload = scope === 'year' ? E.sliceSchoolYear(data, sy.id) : data;
+    const json = JSON.stringify(payload, null, 2);
+    const counts = [['Anos letivos', 'schoolYears'], ['Espaços', 'rooms'], ['Matérias', 'subjects'], ['Turmas', 'classes'], ['Professores', 'teachers'], ['Eventos', 'events'], ['Grades', 'timetables']]
+      .map(([l, k]) => [l, (payload[k] || []).length]);
+    const copy = () => copyText(json, 'JSON copiado.');
+    return h('div', { class: 'settings-io' },
+      h('div', { class: 'row io-mode' },
+        sy ? h('label', { class: 'check' }, h('input', { type: 'radio', name: 'export-scope', checked: scope === 'year', onchange: () => { ui.exportScope = 'year'; render(); } }), `Somente ${sy.name}`) : null,
+        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'export-scope', checked: scope === 'all', onchange: () => { ui.exportScope = 'all'; render(); } }), 'Todos os anos letivos')),
+      h('div', { class: 'grid2 settings-grid' },
+        formPanel('Arquivo', null,
+          h('p', { class: 'muted' }, 'Arquivo JSON com anos letivos, espaços, matérias, turmas, professores, eventos, regras e grades.'),
+          h('table', { class: 'plain', style: { marginBottom: '12px' } },
+            h('tbody', null, counts.map(([l, n]) => h('tr', null, h('td', null, l), h('td', null, h('strong', null, n)))))),
+          h('div', { class: 'row' }, btn('Baixar arquivo', scope === 'year' ? exportYear : exportAll, 'primary'))),
+        formPanel('JSON', btn('Copiar para a área de transferência', copy, 'sm'),
+          codeView(highlightJson(json)))));
+  }
+  // Import from a file (chosen or dropped on the window) or from JSON pasted in the text box.
+  function settingsImport() {
     const r = ui.importResult;
-    return h('div', { class: 'grid2 settings-grid' },
-      formPanel('Exportar', null,
-        h('p', { class: 'muted' }, 'Arquivo JSON com anos letivos, espaços, matérias, turmas, professores, eventos, regras e grades.'),
-        h('table', { class: 'plain', style: { marginBottom: '12px' } },
-          h('thead', null, h('tr', null, h('th', null, ''), h('th', null, sy ? sy.name : 'Ano selecionado'), h('th', null, 'Todos os anos'))),
-          h('tbody', null, counts.map(([l, a, b]) => h('tr', null, h('td', null, l), h('td', null, a), h('td', null, h('strong', null, b)))))),
-        h('div', { class: 'row' },
-          sy ? btn(`Exportar ${sy.name}`, exportYear) : null,
-          btn('Exportar todos os anos', exportAll, 'primary'))),
-      formPanel('Importar', null,
-        h('p', { class: 'muted' }, 'Arquivo JSON exportado por esta aplicação. Também é possível arrastá-lo para a janela.'),
-        h('div', { class: 'field' },
-          h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'replace', onchange: () => { ui.importMode = 'replace'; } }), 'Substituir todos os dados'),
-          h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'merge', onchange: () => { ui.importMode = 'merge'; } }), 'Mesclar (atualiza itens com o mesmo id, mantém os demais)')),
-        h('input', { type: 'file', accept: '.json,application/json', style: { marginTop: '10px' }, onchange: e => { const f = e.target.files[0]; if (f) importFile(f, ui.importMode); e.target.value = ''; } }),
-        r ? h('div', { style: { marginTop: '10px' } },
-          r.errors.length ? h('div', { class: 'alert error' }, h('strong', null, 'Não foi possível importar:'), h('ul', null, r.errors.map(x => h('li', null, x)))) : null,
-          r.done ? h('div', { class: 'alert ok' }, r.done) : null,
-          r.warnings.length ? h('div', { class: 'alert warn' }, h('strong', null, 'Avisos:'), h('ul', null, r.warnings.map(x => h('li', null, x)))) : null) : null));
+    const canRead = !!(navigator.clipboard && navigator.clipboard.readText);
+    const pasteFromClipboard = () => navigator.clipboard.readText()
+      .then(t => { ui.importDraft = t; render(); })
+      .catch(() => toast('Sem acesso à área de transferência. Cole no campo com Ctrl+V (⌘V).', 'error'));
+    const importDraft = () => {
+      if (!ui.importDraft.trim()) return toast('Cole o JSON no campo.', 'error');
+      importText(ui.importDraft, ui.importMode, null);
+      if (ui.importResult && ui.importResult.done) { ui.importDraft = ''; render(); }
+    };
+    return h('div', { class: 'settings-io' },
+      h('div', { class: 'row io-mode' },
+        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'replace', onchange: () => { ui.importMode = 'replace'; } }), 'Substituir todos os dados'),
+        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'merge', onchange: () => { ui.importMode = 'merge'; } }), 'Mesclar (atualiza itens com o mesmo id, mantém os demais)')),
+      r ? h('div', null,
+        r.errors.length ? h('div', { class: 'alert error' }, h('strong', null, 'Não foi possível importar:'), h('ul', null, r.errors.map(x => h('li', null, x)))) : null,
+        r.done ? h('div', { class: 'alert ok' }, r.done) : null,
+        r.warnings.length ? h('div', { class: 'alert warn' }, h('strong', null, 'Avisos:'), h('ul', null, r.warnings.map(x => h('li', null, x)))) : null) : null,
+      h('div', { class: 'grid2 settings-grid' },
+        formPanel('Arquivo', null,
+          h('p', { class: 'muted' }, 'Arquivo JSON exportado por esta aplicação.'),
+          // Drop zone: dropping is handled by the window listener; clicking opens the file picker.
+          h('label', { class: 'dropzone',
+              ondragover: e => { e.preventDefault(); e.currentTarget.classList.add('over'); },
+              ondragleave: e => e.currentTarget.classList.remove('over'),
+              ondrop: e => e.currentTarget.classList.remove('over') },
+            h('input', { type: 'file', accept: '.json,application/json', onchange: e => { const f = e.target.files[0]; if (f) importFile(f, ui.importMode); e.target.value = ''; } }),
+            h('strong', null, 'Arraste o arquivo aqui'),
+            h('span', { class: 'muted' }, 'ou'),
+            // A span styled as the system button: a <button> inside the label would not open the picker.
+            h('span', { class: 'btn' }, 'Escolher arquivo'))),
+        formPanel('JSON', canRead ? btn('Colar da área de transferência', pasteFromClipboard, 'sm') : null,
+          h('textarea', { class: 'io-text', spellcheck: false, placeholder: '{ "schemaVersion": 3, … }', value: ui.importDraft, oninput: e => { ui.importDraft = e.target.value; } }),
+          h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, btn('Importar', importDraft, 'primary')))));
+  }
+  // A prompt for an LLM to change the data: the user's request plus the model, the integrity rules and all the data.
+  function settingsPrompts() {
+    let preview;
+    const update = () => { if (preview) preview.innerHTML = highlightPrompt(buildLlmPrompt(ui.promptDraft)); };
+    const copy = () => {
+      if (!ui.promptDraft.trim()) return toast('Escreva o que você quer alterar.', 'error');
+      copyText(buildLlmPrompt(ui.promptDraft), 'Prompt copiado.');
+    };
+    preview = codeView(highlightPrompt(buildLlmPrompt(ui.promptDraft)), 'wrap');
+    return h('div', { class: 'settings-io' },
+      h('div', { class: 'row io-mode muted' }, 'A resposta traz o JSON completo: importe-o em Importar, com "Substituir todos os dados".'),
+      h('div', { class: 'grid2 settings-grid' },
+        formPanel('Pedido', null,
+          h('textarea', { class: 'io-text prompt-ask', spellcheck: true, value: ui.promptDraft,
+            placeholder: 'Ex.: Crie a turma 9º Ano A com as mesmas matérias do 8º Ano A.\nEx.: A professora Ana não pode dar aula às sextas.',
+            oninput: e => { ui.promptDraft = e.target.value; update(); } }),
+          h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, btn('Copiar prompt', copy, 'primary'))),
+        formPanel('Prompt', null, preview)));
+  }
+  function buildLlmPrompt(ask) {
+    const sy = currentSchoolYear();
+    const json = JSON.stringify(data);
+    return [
+      '# Tarefa: alterar os dados de um sistema de grade escolar',
+      '',
+      '<persona>',
+      'Você é um(a) especialista em planejamento escolar e em modelagem de dados JSON. Você é meticuloso(a): altera somente o que foi pedido,',
+      '  preserva a integridade referencial dos dados e nunca inventa campos, valores ou estruturas fora do modelo de dados.',
+      '</persona>',
+      '',
+      '<contexto>',
+      '- Os dados vêm de um aplicativo que monta a grade semanal de aulas de uma escola a partir de anos letivos, calendários (dias e horários),',
+      '  espaços, matérias (normais, eletivas e agrupadoras), professores, turmas, eventos, regras e grades.',
+      '- O JSON que você devolver será importado de volta no aplicativo, SUBSTITUINDO todos os dados. Um erro de formato ou de referência',
+      '  faz a importação falhar ou corrompe os dados da escola.',
+      sy ? `- Ano letivo selecionado no aplicativo: "${sy.name}" (id "${sy.id}"). Se o pedido não indicar o ano letivo, aplique-o a esse ano.` : '- Não há ano letivo selecionado no aplicativo.',
+      `- Data de hoje: ${today()}.`,
+      '</contexto>',
+      '',
+      '<dados_atuais>',
+      '```json',
+      json,
+      '```',
+      '</dados_atuais>',
+      '',
+      '<modelo_de_dados>',
+      'Referência obrigatória. Os comentários (//) só explicam os campos: não fazem parte do JSON.',
+      '',
+      MODEL_DOC,
+      '</modelo_de_dados>',
+      '',
+      '<regras_de_integridade>',
+      '1. Estrutura: mantenha "schemaVersion": 3 e as coleções de topo schoolYears, rooms, subjects, teachers, classes, events e timetables.',
+      '   Não crie campos que não estão no modelo e não remova campos existentes.',
+      '2. Ids: strings únicas em todo o arquivo. Nunca altere um id existente. Ids novos seguem os prefixos do modelo (sy-, calendar-, ts-,',
+      '   hol-, room-, subj-, t-, c-, ev-, tt-, alloc-, rule-) e não colidem com os existentes.',
+      '3. Ano letivo: rooms, subjects, teachers, classes, events e timetables têm "schoolYearId" de um ano existente, e só fazem referência',
+      '   a entidades do mesmo ano.',
+      '4. Calendários: weekdays de 1 (segunda) a 7 (domingo); timeSlots com "start" < "end" no formato "HH:MM", sem sobreposição;',
+      '   "reserved": true marca horários sem aula (ex.: almoço). Datas no formato "AAAA-MM-DD", dentro do ano letivo.',
+      '5. Matérias: "color" em hexadecimal ("#rrggbb"); "roomId" null ou um espaço do mesmo ano; "elective" true ou false.',
+      '   Matérias normais e eletivas não têm "group" (ou têm "group": null).',
+      '6. Agrupadoras: "group": { "regular", "elective", "subjectIds" }, "roomId" null e "elective" false. Nenhum professor as tem em',
+      '   "subjectIds". "group.subjectIds" só contém matérias não agrupadoras do mesmo ano cujo tipo é aceito ("elective": true exige',
+      '   "group.elective": true; as demais exigem "group.regular": true).',
+      '7. Professores: "subjectIds" só com matérias não agrupadoras; "classIds" null (todas as turmas) ou turmas do mesmo ano;',
+      '   "maxWeeklyLessons" null ou inteiro positivo.',
+      '8. Turmas: "calendarId" de um calendário do ano. Em "requirements", no máximo um item por matéria; "weeklyLessons" inteiro >= 0;',
+      '   "teacherId" null ou um professor que tem a matéria em "subjectIds" e pode lecionar na turma. "groupLessons" ({ idDaAgrupadora: n })',
+      '   só cita agrupadoras que estão nos requirements da turma e contêm a matéria, com n <= aulas semanais da agrupadora. O requirement',
+      '   da própria agrupadora tem "teacherId": null e "groupLessons": {}.',
+      '9. Grades (timetables): no máximo uma por turma. Cada alocação usa um dia de "weekdays" e um horário não reservado do calendário da',
+      '   turma; a turma tem no máximo uma alocação por dia e horário. Um professor ou espaço nunca está em dois lugares ao mesmo tempo,',
+      '   contando os itens das agrupadoras e os eventos. Matéria normal ou eletiva: "teacherId" de um professor habilitado. Agrupadora:',
+      '   "teacherId": null e "items" [{ "subjectId", "teacherId" }] com matérias da agrupadora. "locked": true foi fixado pelo usuário:',
+      '   não mova nem remova, a menos que o pedido peça.',
+      '10. Eventos: "recurrence" "weekly" ("perWeek" >= 1; placements com "weekday" e "timeSlotId") ou "once" ("date"; placements só com',
+      '   "timeSlotId"); "duration" = número de horários de aula seguidos; teacherIds, classIds e roomId do mesmo ano.',
+      '11. Regras: estrutura exata do modelo ({ id, name, enabled, conditionGroups: [{ conditions }], exceptions, action }). Grupos ligados',
+      '   por OU, condições de um grupo ligadas por E; qualquer exceção verdadeira anula a regra. Em class, subject e teacher os valores são',
+      '   ids; em slot, "dia@HH:MM"; em timeSlot, "HH:MM" de um horário existente. maxPerDay e maxConsecutive levam "value";',
+      '   prefer e avoid levam "weight".',
+      '12. Exclusões: ao remover uma entidade, remova também todas as referências a ela (requirements, subjectIds, classIds, groupLessons,',
+      '   membros de agrupadoras, alocações, itens, eventos e condições de regras).',
+      '13. Grade: não tente montar a grade inteira; o aplicativo tem um gerador. Só altere "timetables" se o pedido for sobre a grade ou se',
+      '   uma alteração deixar alocações inválidas. Nesse caso, remova as alocações inválidas e avise nos pontos de atenção.',
+      '14. Tudo o que o pedido não menciona fica exatamente como está: mesmos valores e mesma ordem.',
+      '</regras_de_integridade>',
+      '',
+      '<pedido>',
+      ask.trim() || '(o usuário ainda não escreveu o pedido)',
+      '</pedido>',
+      '',
+      '<instrucoes>',
+      '1. Leia o pedido e identifique as entidades afetadas, localizando-as pelos nomes nos dados atuais.',
+      '2. Se o pedido for ambíguo, contradizer as regras de integridade ou depender de informação que não está nos dados, não adivinhe:',
+      '   explique o problema, faça as perguntas necessárias e NÃO devolva JSON.',
+      '3. Planeje a menor alteração que atende ao pedido, incluindo os efeitos em cascata (referências, grades, regras).',
+      '4. Aplique as alterações sobre os dados atuais, respeitando o modelo de dados e as regras de integridade.',
+      '5. Antes de responder, confira cada item da <verificacao_final>.',
+      '</instrucoes>',
+      '',
+      '<formato_da_resposta>',
+      'Responda em português, nesta ordem:',
+      '1. **Resumo das alterações**: lista com marcadores, uma linha por alteração, citando os nomes (não só os ids).',
+      '2. **Pontos de atenção**: suposições feitas e efeitos colaterais (ex.: aulas removidas da grade, que deve ser gerada de novo no',
+      '   aplicativo). Escreva "Nenhum" se não houver.',
+      '3. **JSON completo**: um único bloco ```json com TODOS os dados, alterados e não alterados. JSON válido: sem comentários, sem',
+      '   vírgulas sobrando, sem "..." e sem cortar nenhuma parte.',
+      '</formato_da_resposta>',
+      '',
+      '<verificacao_final>',
+      '- [ ] O JSON é válido e completo, com "schemaVersion": 3 e todas as coleções de topo.',
+      '- [ ] Nenhum id existente mudou; os ids novos são únicos.',
+      '- [ ] Toda referência aponta para uma entidade que existe, no mesmo ano letivo.',
+      '- [ ] Nenhum campo fora do modelo foi criado e nenhum campo foi removido.',
+      '- [ ] Nenhum professor, turma ou espaço ficou em dois lugares no mesmo dia e horário.',
+      '- [ ] Só mudou o que o pedido pede (e as consequências descritas nos pontos de atenção).',
+      '</verificacao_final>',
+    // Entries that start with spaces continue the previous line (kept short here only for reading the code).
+    ].reduce((out, line) => { if (/^ {2,3}\S/.test(line) && out.length) out[out.length - 1] += ' ' + line.trim(); else out.push(line); return out; }, [])
+      .join('\n');
   }
   function settingsMaintenance() {
     return h('div', { class: 'grid2 settings-grid' },
@@ -5022,13 +5242,13 @@ const SAMPLE_DATA = {
         btn('Apagar todos os dados', () => { if (confirm('Apagar TODOS os dados? Esta ação não pode ser desfeita.')) { data = E.emptyData(); undoStack.length = 0; ui.report = null; commit('Dados apagados'); } }, 'danger')));
   }
   function settingsModel() {
-    return formPanel('Modelo de dados (JSON)', null, h('pre', { class: 'code settings-code' }, MODEL_DOC));
+    return formPanel('Modelo de dados (JSON)', null, codeView(highlightJson(MODEL_DOC), 'settings-code'));
   }
 
   const MODEL_DOC = `{
   "schemaVersion": 3,
   "schoolYears": [{                      // Ano letivo
-    "id": "sy-2027", "name": "Ano letivo 2027", "startDate": "2027-02-01", "endDate": "2027-12-10",
+    "id": "sy-2027", "name": "2027", "startDate": "2027-02-01", "endDate": "2027-12-10",
     "calendars": [{                      // um ou mais calendários; cada turma segue um deles
       "id": "calendar-integral", "name": "Integral",
       "weekdays": [1, 2, 3, 4, 5],       // 1 = segunda … 7 = domingo
@@ -5100,14 +5320,15 @@ prefer/avoid → "weight".`;
   // ------------------------------------------------------------ drag & drop import
   let dragDepth = 0;
   const hint = () => document.getElementById('drop-hint');
-  window.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; hint().classList.add('on'); } });
+  // On Configurações › Importar the panel's drop zone is the hint; elsewhere the whole window shows one.
+  window.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; if (!(ui.tab === 'settings' && ui.settingsTab === 'import')) hint().classList.add('on'); } });
   window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) hint().classList.remove('on'); });
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => {
     e.preventDefault(); dragDepth = 0; hint().classList.remove('on');
     const f = e.dataTransfer.files[0];
     if (!f) return;
-    ui.tab = 'settings'; ui.settingsTab = 'io'; render();
+    ui.tab = 'settings'; ui.settingsTab = 'import'; render();
     importFile(f, ui.importMode);
   });
 

@@ -7,7 +7,7 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 ## Como usar
 
 1. Abra `calendario-escolar.html` no Chrome, Edge, Firefox ou Safari.
-2. Em **Configurações › Importar e exportar**, importe `exemplo-dados.json` (ou use *Carregar dados de exemplo* em *Configurações › Manutenção*).
+2. Em **Configurações › Importar**, importe `exemplo-dados.json`, escolhendo o arquivo ou colando o conteúdo (ou use *Carregar dados de exemplo* em *Configurações › Manutenção*).
 3. Escolha o ano letivo no **seletor do cabeçalho**. Ele vale para todas as telas. Depois cadastre ou ajuste **Espaços**, **Matérias**, **Turmas**, **Professores** e **Eventos** desse ano, nessa ordem. No cadastro do professor você indica as matérias e as turmas em que ele pode lecionar (*Todas as turmas*, ou só as marcadas). O gerador só usa o professor nessas turmas, inclusive dentro de uma agrupadora. Uma aula colocada à mão fora delas aparece como conflito.
 
    Matérias, professores e turmas pertencem a um ano letivo. A tela **Anos letivos** mostra todos os anos. Clicar num card passa a usar aquele ano em todas as telas. *Novo ano letivo* começa vazio. **Duplicar** cria o ano seguinte a partir de um existente, com as datas avançadas um ano, e deixa escolher o que copiar: dias e horários, feriados e recessos, espaços físicos, matérias, professores, turmas, regras e grades semanais (todos marcados por padrão). A cópia é independente: mudar um ano não altera o outro. Excluir um ano exclui também o cadastro e os calendários dele.
@@ -20,7 +20,8 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 
    A aba **Professores**, ao lado da aba **Matérias** da turma, mostra a carga semanal de cada professor somando todas as turmas do ano letivo, inclusive as de outros segmentos. A barra separa esta turma das outras. Abaixo dela vêm: turmas, dias na escola, janelas (horários vagos entre aulas no mesmo dia) e aulas que ainda cabem. O filtro alterna entre *Desta turma*, *Habilitados* e *Todos*, e o painel se atualiza a cada mudança.
 5. Em **Calendário**, veja a grade projetada sobre os dias letivos, descontados feriados e recessos. A tela cabe na janela: os indicadores ficam na barra fixa, os meses rolam dentro do próprio painel e o painel lateral tem as abas Dia, Matérias, Feriados e Eventos. Dias com evento de data única ficam em lilás; a aba Eventos lista os eventos da turma em datas (clique para ir ao dia) e os semanais (clique para editar).
-6. Em **Configurações › Importar e exportar**, use *Exportar <ano>* para salvar só o ano selecionado ou *Exportar todos os anos* para salvar tudo.
+6. Em **Configurações › Exportar**, escolha *Somente <ano>* ou *Todos os anos letivos* e baixe o arquivo, ou copie o JSON para a área de transferência. Em **Configurações › Importar**, escolha um arquivo ou cole o JSON.
+7. Em **Configurações › Prompts**, escreva o que quer mudar nos dados (ex.: "crie a turma 9º Ano A com as matérias do 8º Ano A") e use *Copiar prompt*. O prompt leva uma persona, o contexto, todos os dados, o modelo de dados, as regras de integridade, passos, formato da resposta e uma verificação final. Cole-o numa LLM e importe o JSON da resposta em **Configurações › Importar**, com *Substituir todos os dados*.
 
 Os dados ficam salvos no navegador (localStorage). Para levar a outro computador ou compartilhar, envie o HTML junto com o arquivo JSON exportado.
 
