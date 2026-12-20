@@ -483,6 +483,9 @@
   .day.out { visibility: hidden; }
   .day.sel { outline: 2px solid var(--eleva-orange-dark); }
   .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 8px 0 12px; flex-wrap: wrap; }
+  .legend { align-items: center; } .legend .cal-pill { margin-left: auto; font-style: normal; }
+  table.timetable thead th.corner { text-align: left; padding: 0 4px 4px 0; vertical-align: bottom; letter-spacing: normal; text-transform: none; }
+  th.corner .cal-pill { display: inline-block; max-width: 92px; white-space: normal; line-height: 1.25; text-align: center; }
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); border: 1px solid var(--border); }
 
   .settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -3643,7 +3646,6 @@ const SAMPLE_DATA = {
             : ui.calView === 'subject'
               ? selectEl(subjects.map(x => ({ value: x.id, label: x.name })), ui.subjectId, v => { ui.subjectId = v; render(); }, { title: 'Matéria' })
               : selectEl(rooms.map(r => ({ value: r.id, label: r.name })), ui.roomId, v => { ui.roomId = v; render(); }, { title: 'Espaço' }),
-        ui.calView === 'class' && ui.classId && sy.calendars.length > 1 ? h('span', { class: 'badge soft', title: 'Calendário seguido pela turma' }, calOfClass(sy, ui.classId).name) : null,
         h('span', { class: 'spacer' }),
         gridActions(sy, classes)),
       ui.report ? reportPanel(ui.report) : null,
@@ -3897,13 +3899,13 @@ const SAMPLE_DATA = {
       }))));
   }
 
-  function timetable(cal, cellFn) {
+  function timetable(cal, cellFn, corner = null) {
     const ts = E.sortTimeSlots(cal.timeSlots);
     const wds = [...cal.weekdays].sort((a, b) => a - b);
     const rows = ts.filter(t => !t.reserved).length, reserved = ts.length - rows;
     return h('div', { class: 'tt-wrap card' }, h('div', { class: 'print-title' }, gridTitle),
       h('table', { class: 'timetable', style: { '--rows': rows, '--reserved': reserved } },
-      h('thead', null, h('tr', null, h('th', { class: 'time' }, ''), wds.map(w => h('th', null, E.weekdayName(w))))),
+      h('thead', null, h('tr', null, h('th', { class: 'time corner' }, corner), wds.map(w => h('th', null, E.weekdayName(w))))),
       h('tbody', null, ts.map(t => t.reserved
         ? h('tr', { class: 'reserved-row' }, h('th', { class: 'time' }, `${t.start}–${t.end}`),
           h('td', { colspan: wds.length }, h('div', { class: 'reserved-band', title: 'Horário reservado: não recebe aulas' }, t.label || 'Reservado')))
@@ -3947,14 +3949,15 @@ const SAMPLE_DATA = {
     const coverage = validation.coverage.filter(c => c.classId === cls.id);
     const hasFlexCol = coverage.some(c => c.flexRequired || c.flexAllocated);
     const evs = weeklyOccurrences(sy, ev => ev.classIds.includes(cls.id));
-    const grid = timetable(calOfClass(sy, cls.id), (w, t) => {
+    const clsCal = calOfClass(sy, cls.id);
+    const grid = timetable(clsCal, (w, t) => {
       const here = allocs.filter(x => Number(x.slot.weekday) === w && x.slot.timeSlotId === t.id);
       const box = a => lessonBox(a, isFlex(a) ? flexLines(a) : withRoom(a.subjectId, a.teacherId ? nameOf(data.teachers, a.teacherId) : 'sem professor'), issueIds.has(a.id), () => openAllocationEditor(sy, cls.id, w, t.id, a.id), true);
       const evHere = evs.filter(o => occursIn(o, w, t)).map(o => eventBox(o, 'Evento', issueIds.has(o.ev.id)));
       if (!here.length && !evHere.length) return h('div', { class: 'free-cell', onclick: () => openAllocationEditor(sy, cls.id, w, t.id), title: 'Adicionar aula' }, '+');
       const boxes = [...here.map(box), ...evHere];
       return boxes.length === 1 ? boxes[0] : h('div', { class: 'lesson-stack' }, boxes);
-    });
+    }, sy.calendars.length > 1 ? h('span', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, clsCal.name) : null);
     const stamp = cal && cal.generatedAt
       ? `Gerado em ${new Date(cal.generatedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : cal ? 'Editado manualmente' : 'Ainda não gerado';
     const bar = h('div', { class: 'dnd-bar' }, h('span', { class: 'dnd-msg' }, dndIdle()), h('span', { class: 'grid-stamp' }, stamp));
@@ -4449,7 +4452,6 @@ const SAMPLE_DATA = {
     const kpi = (v, l, title) => h('span', { class: 'kpi', title }, h('b', null, v), l);
     const toolbar = h('div', { class: 'cal-toolbar card' },
       selectEl(classes.map(c => ({ value: c.id, label: c.name })), ui.annualClassId, v => { ui.annualClassId = v; render(); }, { title: 'Turma' }),
-      sy.calendars.length > 1 ? h('span', { class: 'badge soft', title: 'Calendário seguido pela turma' }, clsCal.name) : null,
       h('div', { class: 'kpis' },
         kpi(exp.schoolDays, 'dias letivos'), kpi(exp.totalLessons, 'aulas no ano'),
         kpi(cal.allocations.length, 'aulas/semana'), kpi(offDays, 'dias sem aula', 'Dias úteis sem aula (feriados e recessos)')),
@@ -4463,7 +4465,8 @@ const SAMPLE_DATA = {
         h('span', { style: { '--c': '#fff0dc' } }, 'dia letivo (nº de aulas)'),
         h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
         h('span', { style: { '--c': '#ebe2fa' } }, 'evento'),
-        h('span', { style: { '--c': '#fff' } }, 'sem aula')),
+        h('span', { style: { '--c': '#fff' } }, 'sem aula'),
+        sy.calendars.length > 1 ? h('em', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, clsCal.name) : null),
       h('div', { class: 'months-scroll', 'data-scroll-key': 'annual-months' },
         h('div', { class: 'months' }, [...months.entries()].map(([ym, days]) => monthCard(ym, days)))));
 
