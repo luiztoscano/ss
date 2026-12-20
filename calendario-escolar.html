@@ -2441,11 +2441,15 @@ const SAMPLE_DATA = {
     { id: 'subj-mus', schoolYearId: 'sy-2027', name: 'Música', color: '#e67700', elective: true, rules: [] },
     // Grouping subjects: they reserve slots of a class for the subjects chosen inside them.
     { id: 'subj-flex', schoolYearId: 'sy-2027', name: 'Flex', color: '#7c6fd6', group: { regular: true, elective: false, subjectIds: ['subj-por', 'subj-mat', 'subj-ing'] }, rules: [
-      { id: 'rule-flex-1', name: '6º ano: terças e quintas às 11:10; 7º e 8º ano: quartas e sextas às 11:10', enabled: true,
+      // "Allow only" blocks every lesson its conditions do not match, so each rule exempts the classes of the other one.
+      { id: 'rule-flex-1', name: 'Manhã: 6º A terças e quintas, 7º e 8º quartas e sextas, às 11:10', enabled: true,
         conditionGroups: [
-          { conditions: [{ field: 'class', operator: 'in', values: ['c-6a', 'c-6b'] }, { field: 'slot', operator: 'in', values: ['2@11:10', '4@11:10'] }] },
+          { conditions: [{ field: 'class', operator: 'in', values: ['c-6a'] }, { field: 'slot', operator: 'in', values: ['2@11:10', '4@11:10'] }] },
           { conditions: [{ field: 'class', operator: 'in', values: ['c-7a', 'c-8a'] }, { field: 'slot', operator: 'in', values: ['3@11:10', '5@11:10'] }] },
-        ], exceptions: [], action: { type: 'allowOnly' } },
+        ], exceptions: [{ field: 'class', operator: 'in', values: ['c-6b'] }], action: { type: 'allowOnly' } },
+      { id: 'rule-flex-2', name: 'Tarde: 6º B terças e quintas às 13:00', enabled: true,
+        conditionGroups: [{ conditions: [{ field: 'slot', operator: 'in', values: ['2@13:00', '4@13:00'] }] }],
+        exceptions: [{ field: 'class', operator: 'in', values: ['c-6a', 'c-7a', 'c-8a'] }], action: { type: 'allowOnly' } },
     ] },
     { id: 'subj-tech', schoolYearId: 'sy-2027', name: 'Eletiva Tech', color: '#1c7ed6', group: { regular: false, elective: true, subjectIds: ['subj-rob', 'subj-ia', 'subj-prog'] }, rules: [] },
     { id: 'subj-arts', schoolYearId: 'sy-2027', name: 'Eletiva Arts', color: '#d6336c', group: { regular: false, elective: true, subjectIds: ['subj-tea', 'subj-cin', 'subj-mus'] }, rules: [] },
@@ -2500,9 +2504,9 @@ const SAMPLE_DATA = {
       { subjectId: 'subj-ing', weeklyLessons: 2, teacherId: i === 0 ? 't-maria' : null },
       { subjectId: 'subj-art', weeklyLessons: 1, teacherId: null },
       { subjectId: 'subj-edf', weeklyLessons: 2, teacherId: null },
-      // Flex (normal subjects): 6º A on Tuesdays and Thursdays, 7º and 8º on Wednesdays and Fridays (rule of the Flex).
-      // The 6º B follows the afternoon calendar, which has no 11:10 slot, so it has no Flex.
-      ...(i === 1 ? [] : [{ subjectId: 'subj-flex', weeklyLessons: 2, teacherId: null }]),
+      // Flex (normal subjects), by the rules of the Flex: 6º A on Tuesdays and Thursdays and 7º/8º on Wednesdays and
+      // Fridays at 11:10; the 6º B (afternoon calendar) on Tuesdays and Thursdays at 13:00.
+      { subjectId: 'subj-flex', weeklyLessons: 2, teacherId: null },
       // Electives: one slot of each group a week, with every elective of the group in it.
       { subjectId: 'subj-tech', weeklyLessons: 1, teacherId: null },
       { subjectId: 'subj-arts', weeklyLessons: 1, teacherId: null },
@@ -2510,7 +2514,7 @@ const SAMPLE_DATA = {
       ...['subj-tea', 'subj-cin', 'subj-mus'].map(subjectId => ({ subjectId, weeklyLessons: 0, teacherId: null, groupLessons: { 'subj-arts': 1 } })),
     ].map(r => {
       // Inside the Flex: Matemática and Português (Inglês instead of Português in the 8º, whose Flex runs with the 7º's).
-      const inFlex = i === 1 ? {} : { 'subj-mat': 2, [i === 3 ? 'subj-ing' : 'subj-por']: 2 };
+      const inFlex = { 'subj-mat': 2, [i === 3 ? 'subj-ing' : 'subj-por']: 2 };
       return inFlex[r.subjectId] ? { ...r, groupLessons: { 'subj-flex': inFlex[r.subjectId] } } : r;
     }),
     rules: i === 1 ? [
