@@ -73,6 +73,7 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 - **Condições**: dia da semana, horário de início, faixa de horário, dia e horário específicos, turma, matéria, professor(a). As condições de um grupo valem juntas (E) e os grupos são alternativas (OU).
 - **Ações**: permitir somente, bloquear (obrigatórias); preferir, evitar (preferências com peso); máximo de aulas por dia e máximo de aulas seguidas (limites).
 - **Exemplo**: "Maria só pode dar aula às terças às 15h e às quintas às 17h" = *Permitir somente* quando *dia e horário* é Ter 15:00 ou Qui 17:00.
+- **Exceções**: quando uma exceção vale, a regra não se aplica àquela aula. Em *Permitir somente*, isso libera a aula. Exemplo do Flex no exemplo: uma regra da manhã (6º A, 7º e 8º às 11:10) com exceção para o 6º B, e outra da tarde (6º B às 13:00) com exceção para as demais turmas. Sem as exceções, cada regra bloquearia o Flex das turmas da outra.
 
 ## Modelo de dados (JSON)
 

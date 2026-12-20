@@ -545,6 +545,14 @@
   .dropzone:hover, .dropzone.over { border-color: var(--eleva-orange); background: #fff8ef; }
   .dropzone input { display: none; }
   .io-text.prompt-ask { font: 14px/1.5 var(--font-body); }
+  .code-editor { position: relative; flex: 1; min-height: 120px; margin-bottom: 10px; border-radius: 10px; background: var(--eleva-ink); }
+  .code-editor > pre.code-back, .code-editor > textarea { position: absolute; inset: 0; margin: 0; padding: 16px; border: 0; border-radius: 10px;
+    font: 12px/1.55 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0; tab-size: 2;
+    white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; scrollbar-gutter: stable; }
+  .code-editor > textarea { background: transparent; color: transparent; caret-color: #fff; resize: none; outline: none; }
+  .code-editor > textarea::placeholder { color: #8f8a80; }
+  .code-editor > textarea::selection { background: rgba(246,147,36,.35); color: transparent; }
+  .code-editor:focus-within { box-shadow: 0 0 0 2px var(--eleva-orange); }
   .io-text { flex: 1; min-height: 120px; width: 100%; resize: none; font: 12px/1.5 ui-monospace, Menlo, monospace; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
   .settings-code { flex: 1; min-height: 0; overflow: auto; margin: 0; }
   pre.code { background: var(--eleva-ink); color: #f1e6d4; padding: 16px; border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.55; }
@@ -698,12 +706,13 @@ const Engine = (() => {
     return cond.operator === 'notIn' ? !hit : hit;
   }
 
+  const ruleInScope = (rule, ctx) => { const groups = rule.conditionGroups || []; return groups.length === 0 || groups.some(g => (g.conditions || []).every(c => matchCondition(c, ctx))); };
+  const ruleExempt = (rule, ctx) => (rule.exceptions || []).some(c => matchCondition(c, ctx));
   function ruleMatches(rule, ctx) {
-    const groups = rule.conditionGroups || [];
-    const inScope = groups.length === 0 || groups.some(g => (g.conditions || []).every(c => matchCondition(c, ctx)));
-    if (!inScope) return false;
-    return !(rule.exceptions || []).some(c => matchCondition(c, ctx));
+    return ruleInScope(rule, ctx) && !ruleExempt(rule, ctx);
   }
+  // "Allow only": the lesson must match the conditions, unless an exception takes it out of the rule.
+  const ruleAllows = (rule, ctx) => ruleExempt(rule, ctx) || ruleInScope(rule, ctx);
 
   function rulesFor(idx, ctx) {
     const out = [];
@@ -944,7 +953,7 @@ const Engine = (() => {
         if (r.enabled === false || !isTimeOnlyRule(r) || !r.action) continue;
         for (const ts of span) {
           const ctx = { weekday, timeSlot: ts, teacherId: tid };
-          if ((r.action.type === 'block' && ruleMatches(r, ctx)) || (r.action.type === 'allowOnly' && !ruleMatches(r, ctx))) {
+          if ((r.action.type === 'block' && ruleMatches(r, ctx)) || (r.action.type === 'allowOnly' && !ruleAllows(r, ctx))) {
             add(r.action.type === 'block' ? 'ruleBlock' : 'ruleAllowOnly', `Regra "${r.name || 'sem nome'}" de ${t.name}: ${r.action.type === 'block' ? 'horário bloqueado' : 'fora dos horários permitidos'}`);
           }
         }
@@ -969,7 +978,7 @@ const Engine = (() => {
         if (r.enabled === false || !isTimeOnlyRule(r) || !r.action) continue;
         for (const ts of span) {
           const ctx = { weekday, timeSlot: ts, classId: cid };
-          if ((r.action.type === 'block' && ruleMatches(r, ctx)) || (r.action.type === 'allowOnly' && !ruleMatches(r, ctx))) {
+          if ((r.action.type === 'block' && ruleMatches(r, ctx)) || (r.action.type === 'allowOnly' && !ruleAllows(r, ctx))) {
             add(r.action.type === 'block' ? 'ruleBlock' : 'ruleAllowOnly', `Regra "${r.name || 'sem nome'}" da turma ${c.name}: ${r.action.type === 'block' ? 'horário bloqueado' : 'fora dos horários permitidos'}`);
           }
         }
@@ -982,7 +991,7 @@ const Engine = (() => {
       const type = r.action.type;
       const ctxs = span.map(ts => ({ weekday, timeSlot: ts }));
       if (type === 'block' && ctxs.some(c => ruleMatches(r, c))) add('ruleBlock', `${label}: horário bloqueado`);
-      else if (type === 'allowOnly' && !ctxs.every(c => ruleMatches(r, c))) add('ruleAllowOnly', `${label}: fora dos horários permitidos`);
+      else if (type === 'allowOnly' && !ctxs.every(c => ruleAllows(r, c))) add('ruleAllowOnly', `${label}: fora dos horários permitidos`);
       else if ((type === 'prefer' || type === 'avoid') && ruleMatches(r, ctxs[0])) preference += (type === 'prefer' ? 1 : -1) * (Number(r.action.weight) || 1);
       else if (type === 'maxPerDay' && !date) {
         const limit = Math.max(1, Number(r.action.value) || 1);
@@ -1176,7 +1185,7 @@ const Engine = (() => {
       if (type === 'block') {
         if (ruleMatches(rule, ctx)) fail('ruleBlock', 'horário bloqueado');
       } else if (type === 'allowOnly') {
-        if (!ruleMatches(rule, ctx)) fail('ruleAllowOnly', 'fora dos horários permitidos');
+        if (!ruleAllows(rule, ctx)) fail('ruleAllowOnly', 'fora dos horários permitidos');
       } else if (type === 'prefer' || type === 'avoid') {
         if (ruleMatches(rule, ctx)) preference += (type === 'prefer' ? 1 : -1) * (Number(rule.action.weight) || 1);
       } else if (type === 'maxPerDay' || type === 'maxConsecutive') {
@@ -1406,8 +1415,9 @@ const Engine = (() => {
     for (const subject of (data.subjects || []).filter(s => s.schoolYearId === sy.id && (s.rules || []).some(allowOnly))) {
       for (const cls of targets) {
         if ((cls.requirements || []).some(r => r.subjectId === subject.id)) continue;
-        const forClass = subject.rules.filter(allowOnly).some(r => !(r.conditionGroups || []).length || r.conditionGroups.some(g =>
-          (g.conditions || []).every(c => c.field !== 'class' || (c.operator === 'notIn' ? !(c.values || []).includes(cls.id) : (c.values || []).includes(cls.id)))));
+        const classIs = c => c.field !== 'class' || (c.operator === 'notIn' ? !(c.values || []).includes(cls.id) : (c.values || []).includes(cls.id));
+        const forClass = subject.rules.filter(allowOnly).some(r => !(r.exceptions || []).some(c => c.field === 'class' && classIs(c))
+          && (!(r.conditionGroups || []).length || r.conditionGroups.some(g => (g.conditions || []).every(classIs))));
         if (forClass) outOfMatrix.push({ classId: cls.id, subjectId: subject.id });
       }
     }
@@ -2361,7 +2371,7 @@ const Engine = (() => {
   return {
     SCHEMA_VERSION, WEEKDAYS, ACTIONS, CONDITION_FIELDS, isGroupSubject, isGroupAlloc, groupAccepts, teachesClass, allocationLessons, evaluateFlex,
     weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, lessonSlots, slotKey,
-    emptyData, indexData, matchCondition, ruleMatches, createState, buildState, evaluate, evaluateMove,
+    emptyData, indexData, matchCondition, ruleMatches, ruleAllows, createState, buildState, evaluate, evaluateMove,
     generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, weekdayOfDate, normalizeData, normalizeRules, mergeData,
     copySchoolYearSetup, duplicateSchoolYear, shiftYears, sliceSchoolYear, calendarOfClass, nationalHolidays, normalizeSchoolCalendar,
   };
@@ -4467,7 +4477,7 @@ const SAMPLE_DATA = {
   function teacherUnavailable(teacher, weekday, timeSlot) {
     const ctx = { weekday, timeSlot, teacherId: teacher.id };
     return teacher.rules.some(r => r.enabled !== false && isTimeOnly(r) &&
-      ((r.action.type === 'block' && E.ruleMatches(r, ctx)) || (r.action.type === 'allowOnly' && !E.ruleMatches(r, ctx))));
+      ((r.action.type === 'block' && E.ruleMatches(r, ctx)) || (r.action.type === 'allowOnly' && !E.ruleAllows(r, ctx))));
   }
 
   function teacherTimetable(sy, teacherId, issueIds) {
@@ -5043,6 +5053,19 @@ const SAMPLE_DATA = {
       return mode === 'json' ? highlightJson(line) : escHtml(line);
     }).join('\n');
   }
+  // Editable JSON with highlighting: a transparent textarea over a highlighted <pre>, kept in step
+  // (same font, padding and wrapping; the scroll of the textarea drives the one of the <pre>).
+  function codeEditor(value, onChange, placeholder) {
+    const back = h('pre', { class: 'code code-back', 'aria-hidden': 'true' });
+    const paint = () => { back.innerHTML = highlightJson(area.value) + '\n'; back.scrollTop = area.scrollTop; back.scrollLeft = area.scrollLeft; };
+    let frame = 0;
+    const area = h('textarea', { class: 'code-front', spellcheck: false, placeholder, value,
+      oninput: () => { onChange(area.value); clearTimeout(frame); frame = setTimeout(paint, 0); },
+      onscroll: () => { back.scrollTop = area.scrollTop; back.scrollLeft = area.scrollLeft; } });
+    area.value = value;
+    paint();
+    return h('div', { class: 'code-editor' }, back, area);
+  }
   const codeView = (html, cls = '') => { const el = h('pre', { class: 'code io-code ' + cls }); el.innerHTML = html; return el; };
   // Copies text to the clipboard, falling back to a hidden selection where the API is not allowed (file://).
   function copyText(text, done) {
@@ -5110,7 +5133,7 @@ const SAMPLE_DATA = {
             // A span styled as the system button: a <button> inside the label would not open the picker.
             h('span', { class: 'btn' }, 'Escolher arquivo'))),
         formPanel('JSON', canRead ? btn('Colar da área de transferência', pasteFromClipboard, 'sm') : null,
-          h('textarea', { class: 'io-text', spellcheck: false, placeholder: '{ "schemaVersion": 3, … }', value: ui.importDraft, oninput: e => { ui.importDraft = e.target.value; } }),
+          codeEditor(ui.importDraft, v => { ui.importDraft = v; }, '{ "schemaVersion": 3, … }'),
           h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, btn('Importar', importDraft, 'primary')))));
   }
   // A prompt for an LLM to change the data: the user's request plus the model, the integrity rules and all the data.
