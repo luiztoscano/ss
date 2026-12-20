@@ -275,6 +275,8 @@
   .lesson .flex-items .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
   .lesson .flex-empty { color: var(--muted); }
   .flex-table td { vertical-align: top; }
+  input:disabled { background: #f3f3f7; color: var(--muted); cursor: not-allowed; }
+  input.invalid { border-color: var(--danger); background: #fff5f5; }
   .flex-table select { width: 100%; }
   .flex-probs ul { margin: 0; padding-left: 16px; color: var(--danger); font-size: 13px; }
   .lesson-stack { display: flex; flex-direction: column; gap: 3px; height: 100%; }
@@ -427,6 +429,8 @@ const Engine = (() => {
   const FLEX_ID = 'flex';
   const FLEX_SUBJECT = Object.freeze({ id: FLEX_ID, name: 'Flex', color: '#7c6fd6', roomId: null, rules: [], builtIn: true });
   const isFlexId = id => id === FLEX_ID;
+  // The Flex of a school year: fixed id and name; color and rules are editable (schoolYear.flex).
+  const flexSubject = sy => ({ ...FLEX_SUBJECT, ...(sy && sy.flex ? { color: sy.flex.color || FLEX_SUBJECT.color, rules: sy.flex.rules || [] } : {}), schoolYearId: sy ? sy.id : '' });
   // The lessons an allocation stands for: itself, or the items of a Flex.
   const allocationLessons = a => isFlexId(a.subjectId)
     ? (a.items || []).map(i => ({ subjectId: i.subjectId, teacherId: i.teacherId || null }))
@@ -541,8 +545,10 @@ const Engine = (() => {
     for (const cls of data.classes || []) {
       if (cls.schoolYearId === schoolYear.id) classCal.set(cls.id, calById.get(cls.calendarId) || calendars[0]);
     }
+    const idx = indexData(data);
+    idx.subjects.set(FLEX_ID, flexSubject(schoolYear));
     return {
-      data, idx: indexData(data), schoolYear, calendars, calById, timeSlotById, classCal,
+      data, idx, schoolYear, calendars, calById, timeSlotById, classCal,
       // classGrid: class -> slot -> lessons (one per slot; stored data may hold conflicts).
       // teacherDay / roomDay: teacher or room -> weekday -> lessons; conflicts are checked by time
       // overlap, because classes of different calendars have different time slots.
@@ -859,7 +865,9 @@ const Engine = (() => {
     // Subjects bound to given days and times (an "allow only" rule of the subject, or of the class
     // naming the subject) are non-negotiable: they are placed before anything else.
     const allowOnly = r => r.enabled !== false && r.action && r.action.type === 'allowOnly';
+    // A Flex has no teacher to clash with: its rules are enough, it needs no forced placement.
     const isPinned = (cls, subjectId) => {
+      if (isFlexId(subjectId)) return false;
       const subject = (data.subjects || []).find(s => s.id === subjectId);
       if (subject && (subject.rules || []).some(allowOnly)) return true;
       return (cls.rules || []).filter(allowOnly).some(r => (r.conditionGroups || []).some(g => (g.conditions || []).some(c =>
@@ -896,6 +904,27 @@ const Engine = (() => {
       }
     }
     reqs.sort((a, b) => (b.pinned - a.pinned) || a.difficulty - b.difficulty || b.remaining - a.remaining);
+    // Lessons of a subject inside the class's Flex slots (requirement.flexLessons): the generator
+    // fills Flex slots it creates (never a locked Flex: its subjects were chosen by hand), at most
+    // once per Flex slot, with a teacher free at that time.
+    const itemReqs = [];
+    for (const cls of targets) {
+      for (const r of cls.requirements || []) {
+        const want = Number(r.flexLessons) || 0;
+        if (isFlexId(r.subjectId) || want <= 0) continue;
+        const done = lockedWork.filter(a => a.classId === cls.id && isFlexId(a.subjectId) && (a.items || []).some(i => i.subjectId === r.subjectId)).length;
+        const remaining = want - done;
+        if (remaining <= 0) continue;
+        const options = r.teacherId ? [r.teacherId]
+          : (data.teachers || []).filter(t => t.schoolYearId === sy.id && (t.subjectIds || []).includes(r.subjectId)).map(t => t.id);
+        const req = { classId: cls.id, subjectId: r.subjectId, remaining, weekly: want, fixedTeacher: r.teacherId || null, options, staticSlots: {}, pinned: false, flexItem: true, difficulty: 0 };
+        options.forEach(t => { req.staticSlots[t] = 0; });
+        if (!options.length) impossible.push(req); else itemReqs.push(req);
+      }
+    }
+    itemReqs.sort((a, b) => a.options.length - b.options.length || b.remaining - a.remaining);
+    // Flex slots go first, then their subjects, then everything else.
+    const withFlexFirst = list => [...list.filter(q => isFlexId(q.subjectId)), ...itemReqs, ...list.filter(q => !isFlexId(q.subjectId))];
     // Subjects with mandatory days and times that a class does not list among its weekly subjects:
     // without a weekly count nothing can be placed, so the report says so.
     const outOfMatrix = [];
@@ -909,8 +938,18 @@ const Engine = (() => {
     }
     const lessonsOf = list => list.flatMap(req => Array.from({ length: req.remaining }, (_, k) => ({ req, k })));
 
+    const flexSlotsOf = (st, classId) => [...(st.classGrid.get(classId) || new Map()).values()].flat().filter(a => isFlexId(a.subjectId) && a.auto);
     const candidates = (st, req, teacherId) => {
       const out = [];
+      if (req.flexItem) {
+        for (const f of flexSlotsOf(st, req.classId)) {
+          if ((f.items || []).some(i => i.subjectId === req.subjectId)) continue;
+          const s = { weekday: f.weekday, timeSlot: st.timeSlotById.get(f.timeSlotId) };
+          const ev = evaluate(st, { ...ctxFor(req, teacherId, s), inFlex: true });
+          if (ev.ok) out.push({ s, flex: f, score: ev.score, rank: ev.score + rnd() * 0.5 });
+        }
+        return out.sort((a, b) => b.rank - a.rank);
+      }
       for (const s of calOf(st, req.classId).slots) {
         const ev = evaluate(st, ctxFor(req, teacherId, s));
         if (ev.ok) out.push({ s, score: ev.score, rank: ev.score + rnd() * 0.5 });
@@ -922,7 +961,24 @@ const Engine = (() => {
     const mkAlloc = (req, teacherId, c) => ({
       id: uid('alloc'), classId: req.classId, subjectId: req.subjectId, teacherId,
       weekday: c.s.weekday, timeSlotId: c.s.timeSlot.id, locked: false, score: c.score,
+      ...(isFlexId(req.subjectId) ? { items: [], auto: true } : {}),
     });
+    // Places a candidate: a lesson of its own, or a subject inside a Flex slot. take() undoes put().
+    const put = (st, req, teacherId, c) => {
+      if (!req.flexItem) { const a = mkAlloc(req, teacherId, c); place(st, a); return a; }
+      const f = c.flex, item = { subjectId: req.subjectId, teacherId };
+      f.items.push(item);
+      const sub = { id: `${f.id}#${f.items.length - 1}`, parentId: f.id, classId: f.classId, subjectId: req.subjectId, teacherId, weekday: f.weekday, timeSlotId: f.timeSlotId };
+      f.subs.push(sub);
+      placeLesson(st, sub);
+      return { flexItem: true, flex: f, item, sub, score: c.score };
+    };
+    const take = (st, rec) => {
+      if (!rec.flexItem) return unplace(st, rec);
+      rec.flex.items.splice(rec.flex.items.indexOf(rec.item), 1);
+      rec.flex.subs.splice(rec.flex.subs.indexOf(rec.sub), 1);
+      unplaceLesson(st, rec.sub);
+    };
 
     // 0) Mandatory lessons go in first, in a slot their rules allow, even when that clashes with
     // another class (same teacher, same room) or a teacher's own rule: the other side is what gets
@@ -948,6 +1004,7 @@ const Engine = (() => {
           if (!best) { for (; k < req.remaining; k++) pinnedFailed.push({ req, k }); break; }
           teacher = best.tid;
           const a = mkAlloc(req, best.tid, { s: best.s, score: best.ev.score });
+          delete a.auto;
           place(st0, a); pinnedWork.push(a);
           if (best.bad) forced.push({
             classId: req.classId, subjectId: req.subjectId, weekday: best.s.weekday, start: best.s.timeSlot.start, end: best.s.timeSlot.end,
@@ -971,10 +1028,10 @@ const Engine = (() => {
           if (!preset) teacherOf.set(req, tid);
           for (const c of candidates(st, req, tid)) {
             if (++steps > budget) return false;
-            const a = mkAlloc(req, tid, c);
-            place(st, a); placed.push(a);
+            const a = put(st, req, tid, c);
+            placed.push(a);
             if (rec(i + 1)) return true;
-            unplace(st, a); placed.pop();
+            take(st, a); placed.pop();
             if (steps > budget) return false;
           }
           if (!preset) teacherOf.delete(req);
@@ -1001,14 +1058,13 @@ const Engine = (() => {
         }
         if (!best) { failed.push(lesson); continue; }
         if (!preset) teacherOf.set(req, best.tid);
-        const a = mkAlloc(req, best.tid, best.c);
-        place(st, a); placed.push(a);
+        placed.push(put(st, req, best.tid, best.c));
       }
       return { placed, failed };
     };
 
     let st = fresh();
-    const first = dfs(st, lessonsOf(reqs));
+    const first = dfs(st, lessonsOf(withFlexFirst(reqs)));
     let placed, failed, method;
     if (first.ok) {
       placed = first.placed; failed = []; method = 'backtracking';
@@ -1019,7 +1075,7 @@ const Engine = (() => {
         const s2 = fresh();
         const order = r === 0 ? reqs
           : reqs.map(q => [q, q.difficulty * (0.5 + rnd())]).sort((a, b) => (b[0].pinned - a[0].pinned) || a[1] - b[1]).map(x => x[0]);
-        const g = greedy(s2, lessonsOf(order));
+        const g = greedy(s2, lessonsOf(withFlexFirst(order)));
         const sc = g.placed.reduce((s, a) => s + a.score, 0);
         if (!best || g.failed.length < best.failed.length || (g.failed.length === best.failed.length && sc > best.sc)) {
           best = { ...g, sc, st: s2 };
@@ -1028,7 +1084,8 @@ const Engine = (() => {
       }
       placed = best.placed; failed = best.failed; st = best.st;
     }
-    placed = [...pinnedWork, ...placed];
+    const itemsPlaced = placed.filter(a => a.flexItem).length;
+    placed = [...pinnedWork, ...placed.filter(a => !a.flexItem)];
     failed = [...pinnedFailed, ...failed];
 
     // Report lessons that could not be placed, with the most frequent blocking reasons.
@@ -1052,6 +1109,20 @@ const Engine = (() => {
     };
     const diagnose = req => {
       if (!req.options.length) return ['Nenhum professor habilitado para esta matéria.'];
+      if (req.flexItem) {
+        const flexes = flexSlotsOf(st, req.classId);
+        const total = [...(st.classGrid.get(req.classId) || new Map()).values()].flat().filter(a => isFlexId(a.subjectId)).length;
+        const out = [req.weekly > total
+          ? `pede ${req.weekly} no Flex, mas a turma tem ${total ? `só ${total} Flex` : 'nenhum Flex'} por semana (a mesma matéria não se repete num Flex)`
+          : 'professor ocupado ou indisponível nos horários de Flex'];
+        const tally = new Map();
+        for (const tid of req.options) for (const f of flexes) {
+          if (f.items.some(i => i.subjectId === req.subjectId)) continue;
+          const s = { weekday: f.weekday, timeSlot: st.timeSlotById.get(f.timeSlotId) };
+          for (const v of evaluate(st, { ...ctxFor(req, tid, s), inFlex: true }).hard) tally.set(v.reason, (tally.get(v.reason) || 0) + 1);
+        }
+        return [...out, ...[...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([m, n]) => `${m} (${n}×)`)];
+      }
       const tally = new Map();
       for (const tid of req.options) {
         for (const s of calOf(st, req.classId).slots) {
@@ -1064,7 +1135,7 @@ const Engine = (() => {
     for (const l of failed) missingByReq.set(l.req, (missingByReq.get(l.req) || 0) + 1);
     for (const req of impossible) missingByReq.set(req, req.remaining);
     const unplaced = [...missingByReq.entries()].map(([req, missing]) => ({
-      classId: req.classId, subjectId: req.subjectId, missing, reasons: diagnose(req), pinned: !!req.pinned,
+      classId: req.classId, subjectId: req.subjectId, missing, reasons: diagnose(req), pinned: !!req.pinned, flex: !!req.flexItem,
       allowed: req.pinned ? explainPinned(req) : null,
     })).sort((a, b) => b.pinned - a.pinned);
 
@@ -1078,7 +1149,7 @@ const Engine = (() => {
         allocations: allocs.map(a => ({
           id: a.id || uid('alloc'), slot: { weekday: a.weekday, timeSlotId: a.timeSlotId },
           subjectId: a.subjectId, teacherId: a.teacherId, locked: !!a.locked,
-          ...(isFlexId(a.subjectId) ? { items: (a.items || []).map(i => ({ ...i })) } : {}),
+          ...(isFlexId(a.subjectId) ? { items: (a.items || []).map(i => ({ subjectId: i.subjectId, teacherId: i.teacherId || null })) } : {}),
         })),
       };
     });
@@ -1086,7 +1157,7 @@ const Engine = (() => {
       timetables,
       report: {
         method, steps: first.steps, durationMs: Date.now() - t0,
-        placedCount: placed.length, lockedCount: lockedWork.length,
+        placedCount: placed.length, flexItemsPlaced: itemsPlaced, lockedCount: lockedWork.length,
         score: Math.round(placed.reduce((s, a) => s + a.score, 0) * 10) / 10, unplaced, outOfMatrix, forced,
       },
     };
@@ -1124,14 +1195,16 @@ const Engine = (() => {
       for (const r of cls.requirements || []) {
         seen.add(r.subjectId);
         const list = mine.filter(w => w.subjectId === r.subjectId);
+        const inFlex = mine.filter(w => isFlexId(w.subjectId)).flatMap(w => (w.items || []).filter(i => i.subjectId === r.subjectId));
         coverage.push({ classId: cls.id, subjectId: r.subjectId, required: Number(r.weeklyLessons) || 0, allocated: list.length,
-          teacherIds: [...new Set(list.map(w => w.teacherId).filter(Boolean))] });
+          flexRequired: Number(r.flexLessons) || 0, flexAllocated: inFlex.length,
+          teacherIds: [...new Set([...list.map(w => w.teacherId), ...inFlex.map(i => i.teacherId)].filter(Boolean))] });
       }
       for (const w of mine) {
         if (seen.has(w.subjectId)) continue;
         seen.add(w.subjectId);
         const list = mine.filter(x => x.subjectId === w.subjectId);
-        coverage.push({ classId: cls.id, subjectId: w.subjectId, required: 0, allocated: list.length,
+        coverage.push({ classId: cls.id, subjectId: w.subjectId, required: 0, allocated: list.length, flexRequired: 0, flexAllocated: 0,
           teacherIds: [...new Set(list.map(x => x.teacherId).filter(Boolean))] });
       }
     }
@@ -1301,6 +1374,7 @@ const Engine = (() => {
         return {
           id, name: String(s.name || 'Ano letivo'), startDate: s.startDate || '', endDate: s.endDate || '',
           calendars: cals.filter(c => c && typeof c === 'object').map(normalizeSchoolCalendar),
+          ...(s.flex && typeof s.flex === 'object' ? { flex: { color: s.flex.color || FLEX_SUBJECT.color, rules: normalizeRules(s.flex.rules) } } : {}),
         };
       }),
       rooms: list('rooms').map(r => ({ id: String(r.id || uid('room')), schoolYearId: r.schoolYearId || '', name: String(r.name || 'Espaço') })),
@@ -1317,7 +1391,8 @@ const Engine = (() => {
       classes: list('classes').map(c => ({
         id: String(c.id || uid('class')), name: String(c.name || 'Turma'), schoolYearId: c.schoolYearId || '', calendarId: c.calendarId || '',
         requirements: (Array.isArray(c.requirements) ? c.requirements : []).filter(r => r && r.subjectId)
-          .map(r => ({ subjectId: String(r.subjectId), weeklyLessons: Math.max(0, Number(r.weeklyLessons) || 0), teacherId: r.teacherId || null })),
+          .map(r => ({ subjectId: String(r.subjectId), weeklyLessons: Math.max(0, Number(r.weeklyLessons) || 0), teacherId: r.teacherId || null,
+            flexLessons: isFlexId(r.subjectId) ? 0 : Math.max(0, Number(r.flexLessons) || 0) })),
         rules: normalizeRules(c.rules),
       })),
       // Schema 1 called the weekly timetables "calendars".
@@ -1483,6 +1558,7 @@ const Engine = (() => {
       }
       return kept;
     };
+    if (src.flex) schoolYear.flex = { color: src.flex.color, rules: rules(src.flex.rules || []) };
     const m = x => isFlexId(x) ? x : map.get(x) || null;
     const newClasses = classes.map(x => ({
       ...x, id: m(x.id), schoolYearId: id, rules: rules(x.rules),
@@ -1553,7 +1629,7 @@ const Engine = (() => {
   }
 
   return {
-    SCHEMA_VERSION, WEEKDAYS, ACTIONS, CONDITION_FIELDS, FLEX_ID, FLEX_SUBJECT, allocationLessons, evaluateFlex,
+    SCHEMA_VERSION, WEEKDAYS, ACTIONS, CONDITION_FIELDS, FLEX_ID, FLEX_SUBJECT, flexSubject, allocationLessons, evaluateFlex,
     weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, lessonSlots, slotKey,
     emptyData, indexData, matchCondition, ruleMatches, createState, buildState, evaluate, evaluateMove,
     generate, validateCalendars, teacherLoads, expandCalendar, normalizeData, normalizeRules, mergeData,
@@ -1676,7 +1752,8 @@ const SAMPLE_DATA = {
       { subjectId: 'subj-ing', weeklyLessons: 2, teacherId: i === 0 ? 't-maria' : null },
       { subjectId: 'subj-art', weeklyLessons: 1, teacherId: null },
       { subjectId: 'subj-edf', weeklyLessons: 2, teacherId: null },
-      ...(i === 3 ? [{ subjectId: 'flex', weeklyLessons: 2, teacherId: null }] : []),
+      ...(i === 3 ? [{ subjectId: 'flex', weeklyLessons: 2, teacherId: null },
+        { subjectId: 'subj-rob', weeklyLessons: 0, teacherId: null, flexLessons: 2 }, { subjectId: 'subj-tea', weeklyLessons: 0, teacherId: null, flexLessons: 2 }] : []),
     ],
     rules: i === 1 ? [
       { id: 'rule-6b-1', name: 'Saída antecipada às sextas', enabled: true,
@@ -1770,7 +1847,8 @@ const SAMPLE_DATA = {
   const clone = o => JSON.parse(JSON.stringify(o));
   const byName = (a, b) => a.name.localeCompare(b.name, 'pt-BR');
   // Flex is a built-in subject: not stored in data.subjects, found by its id all the same.
-  const find = (list, id) => list.find(x => x.id === id) || (list === data.subjects && id === E.FLEX_ID ? E.FLEX_SUBJECT : undefined);
+  const find = (list, id) => list.find(x => x.id === id) || (list === data.subjects && id === E.FLEX_ID ? flexOf(currentSchoolYear()) : undefined);
+  const flexOf = sy => E.flexSubject(sy);
   const isFlex = a => a && a.subjectId === E.FLEX_ID;
   const nameOf = (list, id) => (find(list, id) || {}).name || '—';
   const fmtDate = s => s ? s.split('-').reverse().join('/') : '—';
@@ -2362,7 +2440,7 @@ const SAMPLE_DATA = {
   function viewSubjects() {
     const sy = currentSchoolYear();
     if (!sy) return needYear('Matérias');
-    const list = subjectsOf(sy);
+    const list = [...subjectsOf(sy), flexOf(sy)];
     return h('section', null,
       pageActions(
         btn('+ Nova matéria', () => editSubject(), 'primary')),
@@ -2371,13 +2449,14 @@ const SAMPLE_DATA = {
         h('tbody', null, list.map(s => {
           const teachers = teachersOf(sy).filter(t => t.subjectIds.includes(s.id));
           const demand = classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
+          const builtIn = s.id === E.FLEX_ID;
           return h('tr', null,
-            h('td', null, subjectTag(s.id)),
+            h('td', null, subjectTag(s.id), builtIn ? h('span', { class: 'badge soft', style: { marginLeft: '6px' } }, 'pré-cadastrada') : null),
             h('td', null, roomOfSubject(s.id) ? roomOfSubject(s.id).name : h('span', { class: 'muted' }, '—')),
-            h('td', null, teachers.length ? teachers.map(t => t.name).join(', ') : h('span', { class: 'badge warn' }, 'nenhum')),
+            h('td', null, builtIn ? h('span', { class: 'muted' }, '—') : teachers.length ? teachers.map(t => t.name).join(', ') : h('span', { class: 'badge warn' }, 'nenhum')),
             h('td', null, demand),
             h('td', null, rulesBadge(s.rules)),
-            h('td', null, h('div', { class: 'actions' }, btn('Excluir', () => deleteSubject(s), 'sm danger'), btn('Editar', () => editSubject(s), 'sm'))));
+            h('td', null, h('div', { class: 'actions' }, builtIn ? null : btn('Excluir', () => deleteSubject(s), 'sm danger'), btn('Editar', () => editSubject(s), 'sm'))));
         }))) : emptyState('Nenhuma matéria cadastrada.', btn('+ Nova matéria', () => editSubject(), 'primary')));
   }
   function rulesBadge(rules) {
@@ -2396,8 +2475,25 @@ const SAMPLE_DATA = {
     commit('Matéria excluída');
   }
   const PALETTE = ['#f69324', '#3b6fb6', '#2b9a66', '#6c5e43', '#1098ad', '#8e44ad', '#fcb140', '#d6336c', '#5c940d', '#df7d27'];
+  // The Flex keeps its id and name: only its color and rules are edited (stored on the school year).
+  function editFlex(sy) {
+    const d = clone(flexOf(sy));
+    openModal({
+      title: 'Matéria: Flex', size: 'lg',
+      body: () => h('div', null,
+        h('div', { class: 'row', style: { alignItems: 'flex-end' } },
+          h('div', { style: { flex: 1 } }, field('Nome', h('input', { type: 'text', value: d.name, disabled: true, style: { width: '100%' } }))),
+          field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } }))),
+        rulesEditor(d.rules, 'subject')),
+      footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
+        sy.flex = { color: d.color, rules: d.rules };
+        closeModal(); commit('Flex salvo');
+      }, 'primary')],
+    });
+  }
   function editSubject(existing) {
     const sy = currentSchoolYear();
+    if (existing && existing.id === E.FLEX_ID) return editFlex(sy);
     const d = existing ? clone(existing) : { id: E.uid('subj'), schoolYearId: sy.id, name: '', color: PALETTE[subjectsOf(sy).length % PALETTE.length], roomId: null, rules: [] };
     openModal({
       title: existing ? `Matéria: ${existing.name}` : 'Nova matéria', size: 'lg',
@@ -2564,7 +2660,10 @@ const SAMPLE_DATA = {
         const capacity = weekCapacity(cal);
         const used = new Set(d.requirements.map(r => r.subjectId));
         const subjects = subjectsOf(sy);
-        const choices = [...subjects, E.FLEX_SUBJECT];
+        const choices = [...subjects, flexOf(sy)];
+        // A subject appears at most once in each Flex slot, so it cannot ask for more Flex lessons than the class has.
+        const flexWeekly = d.requirements.filter(r => r.subjectId === E.FLEX_ID).reduce((n, r) => n + (Number(r.weeklyLessons) || 0), 0);
+        const overFlex = d.requirements.filter(r => r.subjectId !== E.FLEX_ID && (Number(r.flexLessons) || 0) > flexWeekly);
         return h('div', null,
           h('div', { class: 'grid2' },
             field('Nome', textInput(d, 'name', { placeholder: 'Ex.: 6º Ano A', style: { width: '100%' } })),
@@ -2572,11 +2671,14 @@ const SAMPLE_DATA = {
               `${cal.weekdays.map(E.weekdayShort).join(', ')} · ${plural(E.lessonSlots(cal.timeSlots).length, 'aula', 'aulas')} por dia`)),
           h('h3', null, 'Matérias e carga semanal'),
           h('table', { class: 'plain' },
-            h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Aulas/semana'), h('th', null, 'Professor(a)'), h('th', null, ''))),
+            h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Aulas/semana'), h('th', { title: 'Aulas por semana desta matéria dentro dos horários Flex da turma, além das aulas/semana' }, 'No Flex/semana'), h('th', null, 'Professor(a)'), h('th', null, ''))),
             h('tbody', null, d.requirements.map((r, i) => h('tr', null,
               h('td', null, selectEl(choices.filter(s => s.id === r.subjectId || !used.has(s.id)).map(s => ({ value: s.id, label: s.name })), r.subjectId,
                 v => { r.subjectId = v; r.teacherId = null; renderModals(); })),
-              h('td', null, numInput(r, 'weeklyLessons', { min: 0, max: 40, style: { width: '80px' } })),
+              h('td', null, numInput(r, 'weeklyLessons', { min: 0, max: 40, style: { width: '80px' }, onedit: () => { if (r.subjectId === E.FLEX_ID) renderModals(); } })),
+              h('td', null, r.subjectId === E.FLEX_ID ? h('span', { class: 'muted' }, '—')
+                : h('input', { type: 'number', min: 0, max: 40, style: { width: '80px' }, class: overFlex.includes(r) ? 'invalid' : null, value: r.flexLessons || 0,
+                  onchange: e => { r.flexLessons = Math.max(0, Number(e.target.value) || 0); renderModals(); } })),
               h('td', null, r.subjectId === E.FLEX_ID
                 ? h('span', { class: 'muted' }, 'Matérias escolhidas na grade semanal')
                 : selectEl([{ value: '', label: 'Automático (o gerador escolhe)' },
@@ -2594,6 +2696,8 @@ const SAMPLE_DATA = {
             }, 'sm ghost'),
             h('span', { class: 'spacer' }),
             sy ? h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok') }, `${need} aulas para ${capacity} slots semanais`) : null),
+          overFlex.length ? h('div', { class: 'alert warn', style: { marginTop: '8px' } },
+            `${overFlex.map(r => `${nameOf(data.subjects, r.subjectId)}: ${r.flexLessons} no Flex`).join('; ')}, mas a turma tem ${flexWeekly ? `só ${flexWeekly} Flex` : 'nenhum Flex'} por semana. A mesma matéria não pode aparecer duas vezes no mesmo Flex.`) : null,
           rulesEditor(d.rules, 'class'));
       },
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
@@ -2659,7 +2763,7 @@ const SAMPLE_DATA = {
   function rulesEditor(rules, ownerType) {
     return h('div', { class: 'rules' },
       h('div', { class: 'rules-head' },
-        h('div', null, h('h3', null, 'Regras e condições'), h('small', null, 'Como as regras de e-mail do Outlook: quando [condições] → fazer [ação], exceto se [exceções].')),
+        h('div', null, h('h3', null, 'Regras e condições')),
         selectEl([{ value: '', label: '+ Nova regra…' }, ...RULE_TEMPLATES.map((t, i) => ({ value: String(i), label: t.label }))], '', v => {
           if (v === '') return;
           openRuleEditor(newRule(RULE_TEMPLATES[Number(v)]), ownerType, r => rules.push(r));
@@ -2705,7 +2809,7 @@ const SAMPLE_DATA = {
               }))))));
         }
         case 'class': return chips(classesOf(currentSchoolYear()).map(x => ({ value: x.id, label: x.name })), c.values, toggle);
-        case 'subject': return chips(subjectsOf(currentSchoolYear()).map(x => ({ value: x.id, label: x.name, color: x.color })), c.values, toggle);
+        case 'subject': return chips([...subjectsOf(currentSchoolYear()), flexOf(currentSchoolYear())].map(x => ({ value: x.id, label: x.name, color: x.color })), c.values, toggle);
         case 'teacher': return chips(teachersOf(currentSchoolYear()).map(x => ({ value: x.id, label: x.name })), c.values, toggle);
         default: return null;
       }
@@ -2824,7 +2928,7 @@ const SAMPLE_DATA = {
         h('a', { href: '#', onclick: e => { e.preventDefault(); ui.calView = 'class'; ui.classId = id; runGenerate([id]); } }, `Gerar ${nameOf(data.classes, id)} de novo`)))))) : null;
     const forcedHead = forced.length ? h('div', null, h('strong', null, 'Matérias com dia e horário obrigatórios alocadas com inconsistência (ajuste a outra turma):')) : null;
     if (!rep.unplaced.length && !outOfMatrix.length && !forced.length) {
-      return h('div', { class: 'alert ok row' }, h('span', null, `Todas as ${rep.placedCount} aulas foram alocadas${rep.lockedCount ? ` (+${rep.lockedCount} fixadas mantidas)` : ''} em ${rep.durationMs} ms — ${how}.`), h('span', { class: 'spacer' }), close);
+      return h('div', { class: 'alert ok row' }, h('span', null, `Todas as ${rep.placedCount} aulas foram alocadas${rep.flexItemsPlaced ? `, com ${rep.flexItemsPlaced} matérias nos Flex` : ''}${rep.lockedCount ? ` (+${rep.lockedCount} fixadas mantidas)` : ''} em ${rep.durationMs} ms — ${how}.`), h('span', { class: 'spacer' }), close);
     }
     const missing = rep.unplaced.reduce((n, u) => n + u.missing, 0);
     return h('div', { class: 'alert warn' },
@@ -2834,7 +2938,8 @@ const SAMPLE_DATA = {
       forcedHead, forcedList,
       rep.unplaced.length ? h('ul', null, rep.unplaced.map(u => h('li', null,
         h('strong', null, `${nameOf(data.classes, u.classId)} — ${nameOf(data.subjects, u.subjectId)}: `),
-        u.pinned ? h('span', { class: 'badge hard', style: { marginRight: '6px' } }, 'dia e horário obrigatórios') : null, `faltam ${u.missing}. `,
+        u.pinned ? h('span', { class: 'badge hard', style: { marginRight: '6px' } }, 'dia e horário obrigatórios') : null,
+        u.flex ? h('span', { class: 'badge soft', style: { marginRight: '6px' } }, 'no Flex') : null, `faltam ${u.missing}. `,
         u.allowed ? pinnedDetail(u) : u.reasons.length ? h('span', null, 'Principais impedimentos: ', u.reasons.join('; '), '.') : null))) : null,
       outList,
       rep.unplaced.length ? h('div', null, h('small', null, 'Dica: revise regras obrigatórias, habilitações e cargas máximas, ou fixe manualmente algumas aulas e gere de novo.')) : null);
@@ -2905,6 +3010,7 @@ const SAMPLE_DATA = {
     const cal = calendarOf(sy.id, cls.id);
     const allocs = cal ? cal.allocations : [];
     const coverage = validation.coverage.filter(c => c.classId === cls.id);
+    const hasFlexCol = coverage.some(c => c.flexRequired || c.flexAllocated);
     const grid = timetable(calOfClass(sy, cls.id), (w, t) => {
       const here = allocs.filter(x => Number(x.slot.weekday) === w && x.slot.timeSlotId === t.id);
       const box = a => lessonBox(a, isFlex(a) ? flexLines(a) : withRoom(a.subjectId, a.teacherId ? nameOf(data.teachers, a.teacherId) : 'sem professor'), issueIds.has(a.id), () => openAllocationEditor(sy, cls.id, w, t.id, a.id), true);
@@ -2917,11 +3023,14 @@ const SAMPLE_DATA = {
     const summary = () => h('div', null,
         cal && cal.generatedAt ? h('small', null, `Gerado em ${new Date(cal.generatedAt).toLocaleString('pt-BR')}`) : h('small', null, cal ? 'Editado manualmente' : 'Ainda não gerado'),
         h('table', { class: 'plain', style: { marginTop: '8px' } },
-          h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Prof.'), h('th', null, 'Aulas'))),
+          h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Prof.'), h('th', null, 'Aulas'), hasFlexCol ? h('th', { title: 'Aulas dentro do Flex' }, 'Flex') : null)),
           h('tbody', null, coverage.map(c => h('tr', null,
             h('td', null, subjectTag(c.subjectId)),
             h('td', null, c.teacherIds.map(id => nameOf(data.teachers, id).split(' ')[0]).join(', ') || '—'),
-            h('td', null, h('span', { class: 'badge ' + (c.allocated === c.required ? 'ok' : 'warn') }, `${c.allocated}/${c.required}`)))))),
+            h('td', null, c.required || c.allocated || !(c.flexRequired || c.flexAllocated) ? h('span', { class: 'badge ' + (c.allocated === c.required ? 'ok' : 'warn') }, `${c.allocated}/${c.required}`) : h('span', { class: 'muted' }, '—')),
+            hasFlexCol ? h('td', null, c.flexRequired || c.flexAllocated
+              ? h('span', { class: 'badge ' + (c.flexAllocated === c.flexRequired ? 'ok' : 'warn') }, `${c.flexAllocated}/${c.flexRequired}`)
+              : h('span', { class: 'muted' }, '—')) : null)))),
         cal && cal.allocations.length ? h('div', { class: 'row', style: { marginTop: '12px' } },
           btn('Fixar todas', () => { pushUndo('fixar todas'); cal.allocations.forEach(a => { a.locked = true; }); commit('Todas as aulas fixadas'); }, 'sm'),
           btn('Desafixar todas', () => { pushUndo('desafixar todas'); cal.allocations.forEach(a => { a.locked = false; }); commit('Aulas desafixadas'); }, 'sm'),
@@ -3197,7 +3306,7 @@ const SAMPLE_DATA = {
       title: `${cls.name} — ${E.weekdayName(weekday)}, ${ts.start}–${ts.end}`,
       body: () => {
         const inReq = new Set(cls.requirements.map(r => r.subjectId));
-        const subjects = [...subjectsOf(sy), E.FLEX_SUBJECT].sort((a, b) => (inReq.has(b.id) - inReq.has(a.id)) || byName(a, b));
+        const subjects = [...subjectsOf(sy), flexOf(sy)].sort((a, b) => (inReq.has(b.id) - inReq.has(a.id)) || byName(a, b));
         const options = teachersOf(sy).filter(t => t.subjectIds.includes(d.subjectId))
           .map(t => ({ t, ev: E.evaluate(st, { ...ctxBase(), teacherId: t.id }) }));
         const ev = evalNow();
@@ -3510,6 +3619,7 @@ const SAMPLE_DATA = {
   "schemaVersion": 2,
   "schoolYears": [{                      // Ano letivo
     "id": "sy-2027", "name": "Ano letivo 2027", "startDate": "2027-02-01", "endDate": "2027-12-10",
+    "flex": { "color": "#7c6fd6", "rules": [] },   // opcional: cor e regras da matéria Flex neste ano
     "calendars": [{                      // um ou mais calendários; cada turma segue um deles
       "id": "calendar-integral", "name": "Integral",
       "weekdays": [1, 2, 3, 4, 5],       // 1 = segunda … 7 = domingo
@@ -3540,7 +3650,7 @@ const SAMPLE_DATA = {
   "classes": [{                          // Turmas
     "id": "c-6a", "name": "6º Ano A", "schoolYearId": "sy-2027", "calendarId": "calendar-integral",
     "requirements": [
-      { "subjectId": "subj-mat", "weeklyLessons": 5, "teacherId": null },
+      { "subjectId": "subj-mat", "weeklyLessons": 5, "teacherId": null, "flexLessons": 1 },   // flexLessons: aulas dentro do Flex, além das 5
       { "subjectId": "flex", "weeklyLessons": 2, "teacherId": null }   // Flex: matéria pré-cadastrada, sem professor
     ],
     "rules": []

@@ -42,7 +42,8 @@ Em cada calendário, marque um horário do dia como **Reservado** e dê um nome 
 ## Espaços físicos e Flex
 
 - **Espaços** (aba *Espaços*): ambientes únicos, como quadra ou laboratório. Uma matéria pode ter um espaço fixo, escolhido no cadastro da matéria. A lista de espaços mostra quais matérias usam cada um. Duas aulas de matérias com o mesmo espaço nunca ficam no mesmo horário, mesmo em turmas diferentes. Na *Grade semanal*, a visão **Espaço** mostra a ocupação de cada um.
-- **Flex**: matéria pré-cadastrada (não aparece na aba *Matérias*). Ela é escolhida no cadastro da turma, com a quantidade de aulas por semana e sem professor. O gerador só reserva os horários de Flex. Na *Grade semanal*, ao clicar num Flex, você escolhe as matérias que o compõem (uma ou mais), cada uma com seu professor. Cada matéria ocupa o tempo do professor e o espaço físico da matéria, como uma aula comum. Os conflitos aparecem para cada matéria no próprio editor e também nos conflitos da grade. Para criar um Flex num horário vazio, clique no horário e escolha *Flex* como matéria. Ao incluir matérias, o Flex fica fixado, e assim gerar a grade de novo não desfaz a composição. Nas visões *Professor(a)* e *Espaço*, as matérias de um Flex aparecem com a indicação "Flex".
+- **Flex**: matéria pré-cadastrada. Ela aparece na aba *Matérias* só para edição da cor e das regras (por exemplo, "Flex só às sextas"): não pode ser excluída nem renomeada. Ela é escolhida no cadastro da turma, com a quantidade de aulas por semana e sem professor. O gerador só reserva os horários de Flex. Na *Grade semanal*, ao clicar num Flex, você escolhe as matérias que o compõem (uma ou mais), cada uma com seu professor. Cada matéria ocupa o tempo do professor e o espaço físico da matéria, como uma aula comum. Os conflitos aparecem para cada matéria no próprio editor e também nos conflitos da grade. Para criar um Flex num horário vazio, clique no horário e escolha *Flex* como matéria. Ao incluir matérias, o Flex fica fixado, e assim gerar a grade de novo não desfaz a composição.
+- **No Flex/semana**: no cadastro da turma, cada matéria pode pedir aulas dentro dos horários Flex, além das suas aulas/semana (ex.: Matemática com 5 aulas/semana e 2 no Flex). O gerador cria os horários Flex e distribui essas matérias neles, com um professor livre naquele horário. Ele nunca altera um Flex fixado, mas conta as matérias que já estão nele. Como a mesma matéria não pode aparecer duas vezes no mesmo Flex, o cadastro avisa quando uma matéria pede mais aulas no Flex do que a turma tem de Flex por semana. O painel *Matérias* da grade mostra o andamento na coluna *Flex*. Nas visões *Professor(a)* e *Espaço*, as matérias de um Flex aparecem com a indicação "Flex".
 
 ## Regras e condições
 
@@ -58,12 +59,12 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 
 | Entidade      | Coleção       | Descrição |
 |---------------|---------------|-----------|
-| Ano Letivo    | `schoolYears` | nome, período e `calendars` (um ou mais) |
+| Ano Letivo    | `schoolYears` | nome, período, `calendars` (um ou mais) e `flex` opcional (cor e regras da matéria Flex) |
 | Calendário    | `schoolYears[].calendars` | nome, dias letivos (`weekdays` 1–7), horários (`timeSlots`, com `reserved` e `label` opcionais), feriados (`holidays`) |
 | Espaço físico | `rooms`       | `schoolYearId`, nome |
 | Matéria       | `subjects`    | `schoolYearId`, nome, cor, `roomId` (opcional), `rules` |
 | Professor     | `teachers`    | `schoolYearId`, `subjectIds` habilitados, `maxWeeklyLessons`, `rules` |
-| Turma         | `classes`     | `schoolYearId`, `calendarId`, `requirements` (matéria, aulas/semana, professor opcional), `rules` |
+| Turma         | `classes`     | `schoolYearId`, `calendarId`, `requirements` (matéria, aulas/semana, professor opcional, `flexLessons`: aulas dentro do Flex), `rules` |
 | Grade semanal | `timetables`  | uma por turma e ano letivo, com `allocations` |
 | Slot          | `slot`        | `{ weekday, timeSlotId }`: dia da semana + horário |
 | Alocação      | `allocations` | slot + `subjectId` + `teacherId` + `locked`; num Flex (`subjectId: "flex"`), `items` com `subjectId` e `teacherId` de cada matéria |
