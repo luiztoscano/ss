@@ -317,11 +317,20 @@
   .side-card { position: relative; padding: 0; min-height: 320px; }
   .side-inner { position: absolute; inset: 0; display: flex; flex-direction: column; }
   .side-tabs { display: flex; border-bottom: 1px solid var(--border); flex: none; }
-  .side-tabs button:first-child { flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
+  .side-tabs button:first-child { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
   .side-tabs button { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; padding: 13px 8px 10px; cursor: pointer;
     font: 400 14px var(--font-head); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .side-tabs button:hover { color: var(--text); }
   .side-tabs button.on { color: var(--text); border-bottom-color: var(--eleva-orange); }
+  .side-tabs .tab-count { display: inline-block; margin-left: 6px; min-width: 20px; padding: 1px 6px; border-radius: 10px; font: 600 11px var(--font-body);
+    background: #e6f4ea; color: var(--ok); vertical-align: 1px; }
+  .side-tabs .tab-count.bad { background: #fde8e8; color: #a61e1e; }
+  .issue-group h4 { margin: 4px 0 6px; font: 600 13px var(--font-body); }
+  .issue-group + .issue-group { margin-top: 12px; }
+  .issue-item { display: block; padding: 8px 10px; margin-bottom: 6px; border: 1px solid #f3c9c9; border-left: 3px solid var(--danger); border-radius: 8px;
+    background: #fff7f7; color: var(--text); text-decoration: none; font-size: 13px; }
+  .issue-item:hover { background: #fdeeee; }
+  .issue-item ul { margin: 3px 0 0; padding-left: 16px; color: #a61e1e; }
   .side-body { flex: 1; padding: 14px 18px 16px; overflow-y: auto; min-height: 0; }
   .load-panel .load-list { max-height: none; overflow: visible; }
   .load-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -2919,31 +2928,36 @@ const SAMPLE_DATA = {
     const rooms = roomsOf(sy);
     if (!find(rooms, ui.roomId)) ui.roomId = rooms[0] ? rooms[0].id : null;
     if (ui.calView === 'room' && !rooms.length) ui.calView = 'class';
+    const subjects = [...subjectsOf(sy), flexOf(sy)];
+    if (!subjects.some(x => x.id === ui.subjectId)) ui.subjectId = subjects[0].id;
     const validation = E.validateCalendars(data, sy.id);
     const issueIds = new Set(validation.issues.map(i => i.allocationId));
+    yearIssues = validation.issues;
 
     return h('section', null,
       h('div', { class: 'cal-toolbar card' },
         h('div', { class: 'seg' },
           h('button', { class: ui.calView === 'class' ? 'on' : '', onclick: () => { ui.calView = 'class'; render(); } }, 'Turma'),
           h('button', { class: ui.calView === 'teacher' ? 'on' : '', onclick: () => { ui.calView = 'teacher'; render(); } }, 'Professor(a)'),
+          h('button', { class: ui.calView === 'subject' ? 'on' : '', onclick: () => { ui.calView = 'subject'; render(); } }, 'Matéria'),
           rooms.length ? h('button', { class: ui.calView === 'room' ? 'on' : '', onclick: () => { ui.calView = 'room'; render(); } }, 'Espaço') : null),
         ui.calView === 'class'
           ? selectEl(classes.map(c => ({ value: c.id, label: c.name })), ui.classId, v => { ui.classId = v; render(); }, { title: 'Turma' })
           : ui.calView === 'teacher'
             ? selectEl(teachers.map(t => ({ value: t.id, label: t.name })), ui.teacherId, v => { ui.teacherId = v; render(); }, { title: 'Professor(a)' })
-            : selectEl(rooms.map(r => ({ value: r.id, label: r.name })), ui.roomId, v => { ui.roomId = v; render(); }, { title: 'Espaço' }),
+            : ui.calView === 'subject'
+              ? selectEl(subjects.map(x => ({ value: x.id, label: x.name })), ui.subjectId, v => { ui.subjectId = v; render(); }, { title: 'Matéria' })
+              : selectEl(rooms.map(r => ({ value: r.id, label: r.name })), ui.roomId, v => { ui.roomId = v; render(); }, { title: 'Espaço' }),
         ui.calView === 'class' && ui.classId && sy.calendars.length > 1 ? h('span', { class: 'badge soft', title: 'Calendário seguido pela turma' }, calOfClass(sy, ui.classId).name) : null,
         h('span', { class: 'spacer' }),
         h('label', { class: 'check', title: 'Ao gerar de novo, as aulas fixadas permanecem onde estão' }, h('input', { type: 'checkbox', checked: ui.keepLocked, onchange: e => { ui.keepLocked = e.target.checked; } }), 'Manter fixadas'),
         btn('⚙ Gerar todas', () => runGenerate(null), 'primary', 'Gerar a grade de todas as turmas do ano letivo'),
         ui.calView === 'class' && ui.classId ? btn('Gerar esta turma', () => runGenerate([ui.classId])) : null,
-        btn(`↶ Desfazer${undoStack.length ? ` (${undoStack.length})` : ''}`, undo, '', undoStack.length ? `Desfazer: ${undoStack[undoStack.length - 1].label} (Ctrl/Cmd+Z)` : 'Nada para desfazer'),
-        validation.issues.length ? h('span', { class: 'badge hard' }, plural(validation.issues.length, 'conflito', 'conflitos')) : h('span', { class: 'badge ok' }, 'sem conflitos')),
+        btn(`↶ Desfazer${undoStack.length ? ` (${undoStack.length})` : ''}`, undo, '', undoStack.length ? `Desfazer: ${undoStack[undoStack.length - 1].label} (Ctrl/Cmd+Z)` : 'Nada para desfazer')),
       ui.report ? reportPanel(ui.report) : null,
       ui.calView === 'class' ? classTimetable(sy, ui.classId, validation, issueIds)
-        : ui.calView === 'teacher' ? teacherTimetable(sy, ui.teacherId, issueIds) : roomTimetable(sy, ui.roomId, issueIds),
-      validation.issues.length ? issuesPanel(sy, validation.issues) : null);
+        : ui.calView === 'teacher' ? teacherTimetable(sy, ui.teacherId, issueIds)
+          : ui.calView === 'subject' ? subjectTimetable(sy, ui.subjectId, validation, issueIds) : roomTimetable(sy, ui.roomId, issueIds));
   }
 
   function reportPanel(rep) {
@@ -2989,13 +3003,39 @@ const SAMPLE_DATA = {
         s.free ? 'livre (não coube junto com as outras aulas desta matéria)' : s.problems.join('; ')))));
   }
 
-  function issuesPanel(sy, issues) {
+  // Side panel of the weekly grid: the view's own tabs, then the conflicts of the school year.
+  let yearIssues = [];
+  function sidePanel(sy, tabs, focusClassId = null) {
+    const n = yearIssues.length;
+    const all = [...tabs, { key: 'issues', label: h('span', null, 'Conflitos', h('span', { class: 'tab-count' + (n ? ' bad' : '') }, n)), render: () => issuesList(sy, focusClassId) }];
+    if (!all.some(t => t.key === ui.sideTab)) ui.sideTab = all[0].key;
+    const current = all.find(t => t.key === ui.sideTab);
+    return h('div', { class: 'card side-card' }, h('div', { class: 'side-inner' },
+      h('div', { class: 'side-tabs' }, all.map(t =>
+        h('button', { class: ui.sideTab === t.key ? 'on' : '', onclick: () => { ui.sideTab = t.key; render(); } }, t.label))),
+      h('div', { class: 'side-body' }, current.render())));
+  }
+  // Conflicts grouped by class (the class in view first); a click opens the lesson to fix it.
+  function issuesList(sy, focusClassId) {
+    if (!yearIssues.length) return h('p', { class: 'muted' }, 'Nenhum conflito no ano letivo.');
     const ts = timeSlotMap(sy);
-    return h('div', { class: 'card', style: { marginTop: '14px' } },
-      h('h3', { style: { marginTop: 0 } }, `Conflitos no ano letivo (${issues.length})`),
-      h('ul', { style: { margin: 0, paddingLeft: '18px' } }, issues.map(i => h('li', null,
-        h('a', { href: '#', onclick: e => { e.preventDefault(); ui.calView = 'class'; ui.classId = i.classId; render(); } }, nameOf(data.classes, i.classId)),
-        ` · ${E.weekdayShort(i.weekday)} ${(ts.get(i.timeSlotId) || {}).start || '?'}: ${i.messages.join('; ')}`))));
+    const byClass = new Map();
+    yearIssues.forEach(i => { if (!byClass.has(i.classId)) byClass.set(i.classId, []); byClass.get(i.classId).push(i); });
+    const order = [...byClass.keys()].sort((a, b) => (b === focusClassId) - (a === focusClassId) || nameOf(data.classes, a).localeCompare(nameOf(data.classes, b)));
+    const open = i => {
+      ui.calView = 'class'; ui.classId = i.classId; render();
+      const tt = calendarOf(sy.id, i.classId);
+      if (tt && tt.allocations.some(a => a.id === i.allocationId)) openAllocationEditor(sy, i.classId, i.weekday, i.timeSlotId, i.allocationId);
+    };
+    return h('div', { class: 'issues-list' }, order.map(cid => h('div', { class: 'issue-group' },
+      h('h4', null, nameOf(data.classes, cid), h('span', { class: 'muted' }, ` (${byClass.get(cid).length})`)),
+      byClass.get(cid).sort((a, b) => a.weekday - b.weekday || ((ts.get(a.timeSlotId) || {}).start || '').localeCompare((ts.get(b.timeSlotId) || {}).start || '')).map(i => {
+        const tt = calendarOf(sy.id, i.classId);
+        const a = tt && tt.allocations.find(x => x.id === i.allocationId);
+        return h('a', { href: '#', class: 'issue-item', onclick: e => { e.preventDefault(); open(i); } },
+          h('strong', null, `${E.weekdayShort(i.weekday)} ${(ts.get(i.timeSlotId) || {}).start || '?'}${a ? ' · ' + nameOf(data.subjects, a.subjectId) : ''}`),
+          h('ul', null, i.messages.map(m => h('li', null, m))));
+      }))));
   }
 
   function timetable(cal, cellFn) {
@@ -3008,14 +3048,14 @@ const SAMPLE_DATA = {
           h('td', { colspan: wds.length }, h('div', { class: 'reserved-band', title: 'Horário reservado: não recebe aulas' }, t.label || 'Reservado')))
         : h('tr', null, h('th', { class: 'time' }, `${t.start}–${t.end}`), wds.map(w => h('td', { 'data-wd': w, 'data-ts': t.id }, cellFn(w, t))))))));
   }
-  function lessonBox(a, line2, isIssue, onclick, draggable = false) {
+  function lessonBox(a, line2, isIssue, onclick, draggable = false, heading = null) {
     const s = find(data.subjects, a.subjectId);
     const color = s ? s.color : '#999';
     const title = (isIssue ? 'Há conflitos nesta aula. ' : '') + (draggable ? 'Clique para editar ou arraste para mover.' : 'Clique para editar.');
     return h('div', { class: 'lesson' + (isIssue ? ' issue' : ''), style: { background: tint(color), borderLeftColor: color }, onclick, title,
       draggable: draggable ? 'true' : null, 'data-alloc': draggable ? a.id : null },
       a.locked ? lockIcon() : null,
-      h('strong', null, s ? s.name : '(matéria removida)'), h('span', null, line2));
+      h('strong', null, heading || (s ? s.name : '(matéria removida)')), h('span', null, line2));
   }
   const withRoom = (subjectId, text) => { const r = roomOfSubject(subjectId); return r ? `${text} · ${r.name}` : text; };
   const firstName = id => nameOf(data.teachers, id).split(' ')[0];
@@ -3068,13 +3108,10 @@ const SAMPLE_DATA = {
           btn('Fixar todas', () => { pushUndo('fixar todas'); cal.allocations.forEach(a => { a.locked = true; }); commit('Todas as aulas fixadas'); }, 'sm'),
           btn('Desafixar todas', () => { pushUndo('desafixar todas'); cal.allocations.forEach(a => { a.locked = false; }); commit('Aulas desafixadas'); }, 'sm'),
           btn('Limpar grade', () => { if (confirm(`Remover todas as aulas de ${cls.name}?`)) { pushUndo('limpar grade'); data.timetables = data.timetables.filter(c => c !== cal); commit('Grade removida'); } }, 'sm danger')) : null);
-    const tabs = { summary: 'Matérias', loads: 'Professores' };
-    if (!tabs[ui.sideTab]) ui.sideTab = 'summary';
-    return h('div', { class: 'two-col cal' }, grid,
-      h('div', { class: 'card side-card' }, h('div', { class: 'side-inner' },
-        h('div', { class: 'side-tabs' }, Object.entries(tabs).map(([k, label]) =>
-          h('button', { class: ui.sideTab === k ? 'on' : '', onclick: () => { ui.sideTab = k; render(); } }, label))),
-        h('div', { class: 'side-body' }, ui.sideTab === 'loads' ? teacherLoadPanel(sy, cls) : summary()))));
+    return h('div', { class: 'two-col cal' }, grid, sidePanel(sy, [
+      { key: 'summary', label: 'Matérias', render: summary },
+      { key: 'loads', label: 'Professores', render: () => teacherLoadPanel(sy, cls) },
+    ], cls.id));
   }
 
   // Weekly load of the teachers over every class of the school year (all segments).
@@ -3257,15 +3294,50 @@ const SAMPLE_DATA = {
     });
     const perClass = {};
     mine.forEach(a => { perClass[a.classId] = (perClass[a.classId] || 0) + 1; });
-    return h('div', { class: 'two-col cal' }, grid,
-      h('div', { class: 'card side-card' }, h('div', { class: 'side-inner' }, h('div', { class: 'side-body' },
+    return h('div', { class: 'two-col cal' }, grid, sidePanel(sy, [{ key: 'info', label: 'Professor(a)', render: () => h('div', null,
         h('h3', { style: { marginTop: 0 } }, teacher.name),
         h('div', null, teacher.subjectIds.map(subjectTag)),
         h('p', null, h('strong', null, `${mine.length} aula(s)/semana`), teacher.maxWeeklyLessons ? ` de no máximo ${teacher.maxWeeklyLessons}` : ''),
         h('table', { class: 'plain' }, h('tbody', null, Object.entries(perClass).map(([cid, n]) => h('tr', null, h('td', null, nameOf(data.classes, cid)), h('td', null, n))))),
         teacher.rules.length ? h('div', { style: { marginTop: '10px' } }, h('strong', null, 'Regras'),
           h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, teacher.rules.map(r => h('li', { class: r.enabled === false ? 'muted' : '' }, describeRule(r))))) : null,
-        btn('Editar professor(a)', () => editTeacher(teacher), 'sm')))));
+        btn('Editar professor(a)', () => editTeacher(teacher), 'sm')) }]));
+  }
+
+  // Every lesson of a subject in the school year, Flex items included; for the Flex, its slots.
+  function subjectTimetable(sy, subjectId, validation, issueIds) {
+    const subject = find(data.subjects, subjectId);
+    const flex = subjectId === E.FLEX_ID;
+    const mine = flex
+      ? data.timetables.filter(c => c.schoolYearId === sy.id).flatMap(c => c.allocations.filter(isFlex).map(a => ({ ...a, classId: c.classId })))
+      : lessonsOf(sy, a => a.subjectId === subjectId);
+    const grid = timetable(yearGrid(sy), (w, t) => {
+      const here = mine.filter(x => inRow(x, w, t)).sort((a, b) => nameOf(data.classes, a.classId).localeCompare(nameOf(data.classes, b.classId)));
+      if (!here.length) return h('div', { class: 'free-cell', style: { cursor: 'default' } }, '');
+      const line = a => flex ? flexSummary(a)
+        : withRoom(a.subjectId, [a.teacherId ? nameOf(data.teachers, a.teacherId) : 'sem professor', a.viaFlex ? 'Flex' : null].filter(Boolean).join(' · '));
+      const box = a => lessonBox(a, line(a), issueIds.has(a.id), () => openAllocationEditor(sy, a.classId, w, a.slot.timeSlotId, a.id), false, nameOf(data.classes, a.classId));
+      return here.length === 1 ? box(here[0]) : h('div', { class: 'lesson-stack' }, here.map(box));
+    });
+    const rows = classesOf(sy).map(c => ({ c, cov: validation.coverage.find(x => x.classId === c.id && x.subjectId === subjectId) })).filter(x => x.cov);
+    const hasFlexCol = !flex && rows.some(x => x.cov.flexRequired || x.cov.flexAllocated);
+    const badge = (n, of) => h('span', { class: 'badge ' + (n === of ? 'ok' : 'warn') }, `${n}/${of}`);
+    const teachers = flex ? [] : teachersOf(sy).filter(t => t.subjectIds.includes(subjectId));
+    return h('div', { class: 'two-col cal' }, grid, sidePanel(sy, [{ key: 'info', label: 'Matéria', render: () => h('div', null,
+        h('h3', { style: { marginTop: 0 } }, subjectTag(subjectId)),
+        h('p', null, h('strong', null, plural(mine.length, 'aula', 'aulas')), ' por semana'),
+        rows.length ? h('table', { class: 'plain' },
+          h('thead', null, h('tr', null, h('th', null, 'Turma'), h('th', null, 'Aulas'), hasFlexCol ? h('th', null, 'Flex') : null)),
+          h('tbody', null, rows.map(({ c, cov }) => h('tr', null,
+            h('td', null, h('a', { href: '#', onclick: e => { e.preventDefault(); ui.calView = 'class'; ui.classId = c.id; render(); } }, c.name)),
+            h('td', null, cov.required || cov.allocated || !(cov.flexRequired || cov.flexAllocated) ? badge(cov.allocated, cov.required) : h('span', { class: 'muted' }, '—')),
+            hasFlexCol ? h('td', null, cov.flexRequired || cov.flexAllocated ? badge(cov.flexAllocated, cov.flexRequired) : h('span', { class: 'muted' }, '—')) : null))))
+          : h('p', { class: 'muted' }, 'Nenhuma turma tem esta matéria.'),
+        flex ? null : h('div', { style: { marginTop: '10px' } }, h('strong', null, 'Professores habilitados'),
+          h('div', { class: 'muted', style: { marginTop: '4px' } }, teachers.length ? teachers.map(t => t.name).join(', ') : 'nenhum')),
+        subject && subject.rules.length ? h('div', { style: { marginTop: '10px' } }, h('strong', null, 'Regras'),
+          h('ul', { style: { paddingLeft: '18px', margin: '4px 0' } }, subject.rules.map(r => h('li', { class: r.enabled === false ? 'muted' : '' }, describeRule(r))))) : null,
+        btn('Editar matéria', () => editSubject(subject), 'sm')) }]));
   }
 
   function roomTimetable(sy, roomId, issueIds) {
@@ -3281,12 +3353,11 @@ const SAMPLE_DATA = {
       return here.length === 1 ? box(here[0]) : h('div', { class: 'lesson-stack' }, here.map(box));
     });
     const slots = new Set(mine.map(a => `${a.slot.weekday}|${a.slot.timeSlotId}`)).size;
-    return h('div', { class: 'two-col cal' }, grid,
-      h('div', { class: 'card side-card' }, h('div', { class: 'side-inner' }, h('div', { class: 'side-body' },
+    return h('div', { class: 'two-col cal' }, grid, sidePanel(sy, [{ key: 'info', label: 'Espaço', render: () => h('div', null,
         h('h3', { style: { marginTop: 0 } }, room.name),
         h('div', null, subjects.length ? subjects.map(s => subjectTag(s.id)) : h('span', { class: 'muted' }, 'Nenhuma matéria usa este espaço.')),
         h('p', null, h('strong', null, `${slots} de ${weekCapacity(yearGrid(sy))}`), ' horários ocupados por semana'),
-        btn('Editar espaço', () => editRoom(room), 'sm')))));
+        btn('Editar espaço', () => editRoom(room), 'sm')) }]));
   }
 
   function runGenerate(classIds) {

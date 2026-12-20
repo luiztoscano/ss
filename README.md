@@ -15,6 +15,8 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
    - **arraste** uma aula para um horário livre para movê-la, ou sobre outra aula para trocar as duas. Durante o arraste, os horários em verde não violam nenhuma restrição; os vermelhos mostram o motivo na barra acima da grade. As aulas movidas ficam fixadas (cadeado preto) e são mantidas ao gerar de novo;
    - **clique** numa célula para trocar a matéria ou o(a) professor(a), ou para fixar a aula;
    - **Desfazer** (ou Ctrl/Cmd+Z) volta a última mudança: arraste, edição ou geração.
+   - o painel ao lado da grade tem a aba **Conflitos (N)**, com os conflitos do ano letivo agrupados por turma (a turma em foco primeiro). Clicar num conflito abre a aula para corrigir. As aulas com conflito também ficam com borda vermelha na grade;
+   - as visões **Turma**, **Professor(a)**, **Matéria** e **Espaço** mostram a semana de cada um. A visão **Matéria** junta as aulas da matéria em todas as turmas (inclusive dentro de Flex) e mostra, por turma, as aulas e as aulas no Flex alocadas. Escolhendo *Flex*, ela mostra os horários Flex de todas as turmas.
 
    A aba **Professores**, ao lado da aba **Matérias** da turma, mostra a carga semanal de cada professor somando todas as turmas do ano letivo, inclusive as de outros segmentos. A barra separa esta turma das outras. Abaixo dela vêm: turmas, dias na escola, janelas (horários vagos entre aulas no mesmo dia) e aulas que ainda cabem. O filtro alterna entre *Desta turma*, *Habilitados* e *Todos*, e o painel se atualiza a cada mudança.
 5. Em **Calendário anual**, veja a grade projetada sobre os dias letivos, descontados feriados e recessos.
