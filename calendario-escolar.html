@@ -388,8 +388,6 @@
   .day-flag.ta b { color: #b5650d; }
   .day-flag.bad { background: #fdecea; color: #7d1818; }
   .day-flag.bad b { color: #c0392b; }
-  /* Lessons and events of the day outside the Calendário filter. */
-  .day-lesson.dim { opacity: .35; }
   .day-lesson.is-ta { box-shadow: inset 3px 0 0 #f0a54a; padding-left: 8px; }
   .day-lesson.is-bad { box-shadow: inset 3px 0 0 #d0453a; padding-left: 8px; }
   .day-lesson.cancelled .day-flag { text-decoration: none; }
@@ -2593,7 +2591,7 @@ const SAMPLE_DATA = {
   let data = loadData();
   const ui = {
     tab: 'schoolYears', schoolYearId: null, calView: 'class', classId: null, teacherId: null,
-    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualClassId: null, annualDate: null, annualTab: 'day', annualFilter: 'all', annualFilterIds: {}, revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
+    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualDate: null, annualTab: 'day', annualFilter: 'all', annualFilterIds: {}, revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
   };
   const modals = [];
 
@@ -2739,7 +2737,7 @@ const SAMPLE_DATA = {
   function selectSchoolYear(id) {
     ui.schoolYearId = id;
     try { localStorage.setItem(YEAR_KEY, id); } catch (e) { /* private mode */ }
-    Object.assign(ui, { report: null, classId: null, teacherId: null, annualClassId: null, annualDate: null });
+    Object.assign(ui, { report: null, classId: null, teacherId: null, annualFilterIds: {}, annualDate: null });
     undoStack.length = 0;
     render();
   }
@@ -4776,88 +4774,115 @@ const SAMPLE_DATA = {
     const sy = currentSchoolYear();
     if (!sy) return needYear('Turmas, matérias e professores');
     const classes = classesOf(sy).filter(c => calendarOf(sy.id, c.id));
-    if (!find(classes, ui.annualClassId)) ui.annualClassId = classes[0] ? classes[0].id : null;
     if (!classes.length) return h('section', null, emptyState('Nenhuma turma deste ano letivo tem grade semanal. Gere as grades primeiro.', btn('Ir para Grade', () => { ui.tab = 'calendars'; render(); })));
 
-    const cls = find(classes, ui.annualClassId);
-    const cal = calendarOf(sy.id, cls.id);
-    const exp = E.expandCalendar(data, cal);
-    const clsCal = calOfClass(sy, cls.id);
-    const months = new Map();
-    exp.days.forEach(d => { const k = d.date.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(d); });
-    if (!exp.days.some(d => d.date === ui.annualDate)) ui.annualDate = (exp.days.find(d => d.isSchoolDay) || {}).date || null;
-    const selected = exp.days.find(d => d.date === ui.annualDate);
-    const weekly = {};
-    cal.allocations.forEach(a => {
-      weekly[a.subjectId] = (weekly[a.subjectId] || 0) + 1;
-      if (isFlex(a)) a.items.forEach(i => { weekly[i.subjectId] = (weekly[i.subjectId] || 0) + 1; });
-    });
-    const breaks = holidayGroups();
-    // Events of the class: on a date (highlighted in the months) and every week.
-    const touched = new Set(exp.days.flatMap(d => (d.events || []).filter(e => e.date).map(e => e.eventId)));
-    const onceEvents = eventsOf(sy).filter(ev => isOnceEv(ev) && ev.date && (ev.classIds.includes(cls.id) || touched.has(ev.id))).sort((a, b) => a.date.localeCompare(b.date));
-    const weeklyEvents = eventsOf(sy).filter(ev => !isOnceEv(ev) && ev.classIds.includes(cls.id));
-    // Conflicts of dated events are shown here, not in the weekly grid.
-    const datedIssues = E.validateDatedEvents(data, sy.id).filter(i => onceEvents.some(ev => ev.id === i.eventId));
-    const issuesOf = id => datedIssues.filter(i => i.eventId === id).flatMap(i => i.messages);
-    const monthShort = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
-    const shortDate = iso => `${Number(iso.slice(8))} ${monthShort(iso)}`;
-    const offDays = breaks.reduce((n, g) => n + g.workdays, 0);
-
-    // Highlight filter: "Todos" shows every school day as before; the others keep the colors only on the days
-    // where the chosen teacher, subject, room or event is in the class, and leave the other days white.
+    // The year of the whole school: every class's calendar projected on the dates, merged day by day.
+    // The "Turma" view uses the projection of that class alone (its own school days and holidays).
     const lessonParts = l => [l, ...(l.items || [])];
     const roomOf = id => (find(data.subjects, id) || {}).roomId || null;
-    const weekParts = cal.allocations.flatMap(lessonParts);
-    const classEvents = [...onceEvents, ...weeklyEvents];
-    const byName = (list, ids) => [...new Set(ids)].filter(Boolean).map(id => find(list, id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const byName = (list, ids) => [...new Set(ids)].filter(Boolean).map(id => find(list, id)).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+    const projections = classes.map(c => {
+      const cal = calendarOf(sy.id, c.id), kal = calOfClass(sy, c.id);
+      const exp = E.expandCalendar(data, cal);
+      return { cls: c, cal, kal, exp, days: exp.days.map(d => ({ ...d, workday: kal.weekdays.includes(d.weekday),
+        lessons: d.lessons.map(l => ({ ...l, classId: c.id })), events: (d.events || []).map(e => ({ ...e, classIds: [c.id] })) })) };
+    });
+    const allAllocs = projections.flatMap(p => p.cal.allocations.map(a => ({ ...a, classId: p.cls.id })));
+    const yearEvents = eventsOf(sy).filter(ev => isOnceEv(ev) ? ev.date : ev.placements.length);
     const FILTERS = {
-      teacher: { label: 'Professor(a)', options: byName(data.teachers, weekParts.map(x => x.teacherId)),
-        lesson: (l, id) => lessonParts(l).some(x => x.teacherId === id), event: (e, id) => e.teacherIds.includes(id) },
-      subject: { label: 'Matéria', options: byName(data.subjects, weekParts.map(x => x.subjectId)),
-        lesson: (l, id) => lessonParts(l).some(x => x.subjectId === id), event: () => false },
-      room: { label: 'Espaço', options: byName(data.rooms, [...weekParts.map(x => roomOf(x.subjectId)), ...classEvents.map(ev => ev.roomId)]),
-        lesson: (l, id) => lessonParts(l).some(x => roomOf(x.subjectId) === id), event: (e, id) => e.roomId === id },
-      event: { label: 'Eventos', options: [{ id: '', name: 'Todos os eventos' }, ...classEvents],
-        lesson: () => false, event: (e, id) => !id || e.eventId === id },
+      class: { label: 'Turma', options: classes },
+      teacher: { label: 'Professor(a)', options: byName(data.teachers, allAllocs.flatMap(lessonParts).map(x => x.teacherId)),
+        part: (x, id) => x.teacherId === id, event: (ev, id) => ev.teacherIds.includes(id) },
+      subject: { label: 'Matéria', options: byName(data.subjects, allAllocs.flatMap(lessonParts).map(x => x.subjectId)),
+        part: (x, id) => x.subjectId === id, event: () => false },
+      room: { label: 'Espaço', options: byName(data.rooms, [...allAllocs.flatMap(lessonParts).map(x => roomOf(x.subjectId)), ...yearEvents.map(ev => ev.roomId)]),
+        part: (x, id) => roomOf(x.subjectId) === id, event: (ev, id) => ev.roomId === id },
+      event: { label: 'Eventos', options: [{ id: '', name: 'Todos os eventos' }, ...yearEvents], part: () => false, event: (ev, id) => !id || ev.id === id },
     };
     const filter = FILTERS[ui.annualFilter] || null;
     if (!filter) ui.annualFilter = 'all';
     let filterId = filter ? ui.annualFilterIds[ui.annualFilter] : null;
     if (filter && !filter.options.some(o => o.id === filterId)) filterId = ui.annualFilterIds[ui.annualFilter] = filter.options[0] ? filter.options[0].id : null;
     const filterName = filter ? ((filter.options.find(o => o.id === filterId) || {}).name || '') : '';
-    // What the filter keeps on a day: matching lessons that happen and matching events.
-    const hits = d => !filter ? null : {
-      lessons: d.lessons.filter(l => !l.cancelledBy && filterId != null && filter.lesson(l, filterId)),
-      events: (d.events || []).filter(e => filterId != null && filter.event(e, filterId)) };
+    const byClass = ui.annualFilter === 'class';
+    const own = byClass ? projections.find(p => p.cls.id === filterId) : null;
+
+    let days;
+    if (own) days = own.days;
+    else {
+      days = projections[0].days.map((d0, i) => {
+        const same = projections.map(p => p.days[i]);
+        const events = [];
+        for (const e of same.flatMap(d => d.events)) {
+          const twin = events.find(x => x.eventId === e.eventId && x.start === e.start);
+          if (twin) { twin.classIds.push(...e.classIds); twin.mine = twin.mine || e.mine; } else events.push({ ...e, classIds: [...e.classIds] });
+        }
+        const holidayDay = same.find(d => d.holiday && d.workday);
+        return { date: d0.date, weekday: d0.weekday, isSchoolDay: same.some(d => d.isSchoolDay), workday: same.some(d => d.workday),
+          holiday: holidayDay ? holidayDay.holiday : (same.find(d => d.holiday) || {}).holiday || null,
+          lessons: same.flatMap(d => d.lessons), events };
+      });
+    }
+    const weekAllocs = own ? allAllocs.filter(a => a.classId === own.cls.id) : allAllocs;
+    // What the view keeps: every part of a lesson ("Todos", "Turma"), or the parts of the chosen teacher, subject or room.
+    const partOk = (x, l) => !filter || byClass || (filterId != null && filter.part(x, filterId));
+    const lessonOk = l => lessonParts(l).some(x => partOk(x, l));
+    const eventOk = e => !filter || byClass || (filterId != null && filter.event(find(data.events, e.eventId) || { teacherIds: [], id: e.eventId }, filterId));
+    const hits = d => (!filter || byClass) ? null : { lessons: d.lessons.filter(l => !l.cancelledBy && lessonOk(l)), events: (d.events || []).filter(eventOk) };
+
+    const months = new Map();
+    days.forEach(d => { const k = d.date.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(d); });
+    if (!days.some(d => d.date === ui.annualDate)) ui.annualDate = (days.find(d => d.isSchoolDay) || {}).date || null;
+    const selected = days.find(d => d.date === ui.annualDate);
+    // Lessons per subject in the view: in a week and in the year (lessons that happen).
+    const weekly = {}, yearly = {};
+    weekAllocs.forEach(a => lessonParts(a).filter(x => partOk(x, a)).forEach(x => { weekly[x.subjectId] = (weekly[x.subjectId] || 0) + 1; }));
+    days.forEach(d => d.lessons.filter(l => !l.cancelledBy).forEach(l => lessonParts(l).filter(x => partOk(x, l)).forEach(x => { yearly[x.subjectId] = (yearly[x.subjectId] || 0) + 1; })));
+    const breaks = holidayGroups();
+    // Events in the view: on a date (highlighted in the months) and every week.
+    const inView = ev => own ? ev.classIds.includes(own.cls.id) || own.days.some(d => d.date === ev.date && d.events.some(e => e.eventId === ev.id))
+      : !filter || filter.event(ev, filterId);
+    const onceEvents = yearEvents.filter(ev => isOnceEv(ev) && inView(ev)).sort((x, y) => x.date.localeCompare(y.date));
+    const weeklyEvents = yearEvents.filter(ev => !isOnceEv(ev) && inView(ev));
+    // Conflicts of dated events are shown here, not in the weekly grid.
+    const datedIssues = E.validateDatedEvents(data, sy.id).filter(i => onceEvents.some(ev => ev.id === i.eventId));
+    const issuesOf = id => datedIssues.filter(i => i.eventId === id).flatMap(i => i.messages);
+    const monthShort = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+    const shortDate = iso => `${Number(iso.slice(8))} ${monthShort(iso)}`;
+    const offDays = breaks.reduce((n, g) => n + g.workdays, 0);
+    const eventView = ui.annualFilter === 'event';
+    const shownDays = days.filter(d => d.isSchoolDay && (!hits(d) || hits(d).lessons.length || hits(d).events.length));
+    const yearCount = eventView ? days.reduce((n, d) => n + hits(d).events.length, 0) : days.reduce((n, d) => n + d.lessons.filter(l => !l.cancelledBy && lessonOk(l)).length, 0);
+    const weekCount = eventView ? weeklyEvents.reduce((n, ev) => n + ev.placements.length, 0) : weekAllocs.filter(a => lessonParts(a).some(x => partOk(x, a))).length;
 
     const kpi = (v, l, title) => h('div', { class: 'sy-stat', title }, h('strong', null, v), h('span', null, l));
     const toolbar = h('div', { class: 'cal-toolbar card' },
-      selectEl(classes.map(c => ({ value: c.id, label: c.name })), ui.annualClassId, v => { ui.annualClassId = v; render(); }, { title: 'Turma' }),
       h('div', { class: 'seg' }, [['all', 'Todos'], ...Object.entries(FILTERS).map(([k, f]) => [k, f.label])].map(([k, label]) =>
         h('button', { class: ui.annualFilter === k ? 'on' : '', onclick: () => { ui.annualFilter = k; render(); } }, label))),
       filter ? (filter.options.length
         ? selectEl(filter.options.map(o => ({ value: o.id, label: o.name })), filterId, v => { ui.annualFilterIds[ui.annualFilter] = v; render(); }, { title: filter.label })
-        : h('span', { class: 'muted' }, 'Nada nesta turma.')) : null,
+        : h('span', { class: 'muted' }, 'Nada neste ano letivo.')) : null,
       h('span', { class: 'spacer' }),
       menuButton('annual-export', 'Exportar', [
-        { label: 'Aulas do ano (JSON)', hint: 'Todas as aulas da turma, dia a dia', onClick: exportAnnual },
+        { label: 'Aulas do ano (JSON)', hint: filter ? `Aulas de ${filterName || 'eventos'}, dia a dia` : 'Todas as aulas da escola, dia a dia',
+          onClick: () => exportAnnual(sy, days.map(d => ({ ...d, lessons: d.lessons.filter(l => !hits(d) || hits(d).lessons.includes(l)) })), filter ? filterName : 'escola') },
         { label: 'Imprimir', onClick: () => window.print() }]));
 
-    // Totals of the class in the year, in a panel of their own above the months.
+    // Totals of the view in the year, in a panel of their own above the months.
     const statsPanel = h('div', { class: 'card annual-stats' },
       h('div', { class: 'sy-stats' },
-        kpi(exp.schoolDays, 'dias letivos'), kpi(exp.totalLessons, 'aulas no ano'),
-        kpi(cal.allocations.length, 'aulas/semana'), kpi(offDays, 'dias sem aula', 'Dias úteis sem aula (feriados e recessos)')));
+        kpi(shownDays.length, !filter || byClass ? 'dias letivos' : eventView ? 'dias com evento' : 'dias com aula'),
+        kpi(yearCount, eventView ? 'eventos no ano' : 'aulas no ano'),
+        kpi(weekCount, eventView ? 'eventos/semana' : 'aulas/semana'), kpi(offDays, 'dias sem aula', 'Dias úteis sem aula (feriados e recessos)')));
     const monthsCard = h('div', { class: 'months-card' },
       statsPanel,
       h('div', { class: 'legend' },
-        h('span', { style: { '--c': '#fff0dc' } }, !filter ? 'dia letivo (nº de aulas)' : ui.annualFilter === 'event' ? `com ${filterId ? filterName : 'evento'} (nº de eventos)` : `com ${filterName} (nº de aulas)`),
-        filter ? null : h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
+        h('span', { style: { '--c': '#fff0dc' } }, !filter || byClass ? 'dia letivo (nº de aulas)' : eventView ? `com ${filterId ? filterName : 'evento'} (nº de eventos)` : `com ${filterName} (nº de aulas)`),
+        filter && !byClass ? null : h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
         h('span', { style: { '--c': '#ebe2fa' } }, 'evento'),
         datedIssues.length ? h('span', { class: 'lg-conflict' }, 'conflito') : null,
-        h('span', { style: { '--c': '#fff' } }, filter ? 'demais dias' : 'sem aula'),
-        sy.calendars.length > 1 ? h('em', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, clsCal.name) : null),
+        h('span', { style: { '--c': '#fff' } }, filter && !byClass ? 'demais dias' : 'sem aula'),
+        own && sy.calendars.length > 1 ? h('em', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, own.kal.name) : null),
       h('div', { class: 'months-scroll', 'data-scroll-key': 'annual-months' },
         h('div', { class: 'months' }, [...months.entries()].map(([ym, days]) => monthCard(ym, days)))));
 
@@ -4867,7 +4892,7 @@ const SAMPLE_DATA = {
       { key: 'subjects', label: 'Matérias', render: () => h('table', { class: 'plain' },
         h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', { class: 'num' }, 'Semana'), h('th', { class: 'num' }, 'Ano'))),
         h('tbody', null, subjectIds.map(sid => h('tr', null,
-          h('td', null, subjectTag(sid)), h('td', { class: 'num' }, weekly[sid]), h('td', { class: 'num' }, h('strong', null, exp.totals[sid] || 0)))))) },
+          h('td', null, subjectTag(sid)), h('td', { class: 'num' }, weekly[sid]), h('td', { class: 'num' }, h('strong', null, yearly[sid] || 0)))))) },
       { key: 'breaks', label: h('span', null, 'Feriados', h('span', { class: 'tab-count neutral' }, breaks.length)), render: breaksList },
       { key: 'events', label: h('span', null, 'Eventos', datedIssues.length ? tabCount(datedIssues.length, true) : h('span', { class: 'tab-count neutral' }, onceEvents.length + weeklyEvents.length)), render: eventsList },
     ], 'annualTab');
@@ -4900,8 +4925,8 @@ const SAMPLE_DATA = {
       if (d.out) return h('div', { class: 'day off' }, n);
       const hit = hits(d);
       const shown = !hit || hit.lessons.length || hit.events.length;
-      const kind = !shown ? 'off' : d.isSchoolDay ? 'school' : d.holiday && clsCal.weekdays.includes(d.weekday) ? 'holiday' : 'off';
-      const live = !hit ? d.lessons.filter(l => !l.cancelledBy).length : ui.annualFilter === 'event' ? hit.events.length : hit.lessons.length;
+      const kind = !shown ? 'off' : d.isSchoolDay ? 'school' : d.holiday && d.workday ? 'holiday' : 'off';
+      const live = !hit ? d.lessons.filter(l => !l.cancelledBy).length : eventView ? hit.events.length : hit.lessons.length;
       const once = !shown ? [] : (hit ? hit.events : d.events || []).filter(e => e.date);
       const bad = shown && (datedIssues.some(i => i.date === d.date) || d.lessons.some(l => l.roomTakenBy));
       return h('div', { class: `day ${kind}${d.date === ui.annualDate ? ' sel' : ''}${once.length ? ' event' : ''}${bad ? ' conflict' : ''}`,
@@ -4920,7 +4945,10 @@ const SAMPLE_DATA = {
       const at = new Date(`${d.date}T12:00:00Z`);
       const date = at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
       const weekday = capitalize(at.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' }));
-      const school = exp.days.filter(x => x.isSchoolDay);
+      const school = days.filter(x => x.isSchoolDay);
+      // Lessons and events of the day in the view; outside "Turma", each lesson says its class.
+      const lessons = hit ? hit.lessons : d.lessons, events = hit ? hit.events : d.events || [];
+      const ofClass = l => own ? '' : `${nameOf(data.classes, l.classId)} · `;
       const prev = [...school].reverse().find(x => x.date < d.date);
       const next = school.find(x => x.date > d.date);
       const go = x => { ui.annualDate = x.date; ui.revealMonth = x.date.slice(0, 7); render(); };
@@ -4930,45 +4958,45 @@ const SAMPLE_DATA = {
           h('div', { class: 'day-title' }, h('h3', null, date), h('small', null, weekday)),
           h('button', { class: 'day-nav', disabled: !next, title: 'Próximo dia letivo', 'aria-label': 'Próximo dia letivo', onclick: () => go(next) }, chevron('M6 3l5 5-5 5'))),
         d.holiday ? h('div', { class: 'alert error' }, d.holiday) : null,
-        d.lessons.length || (d.events || []).length ? h('div', { class: 'day-lessons' }, [
-          ...d.lessons.map(l => ({ start: l.timeSlot.start, el: h('div', { class: 'day-lesson' + (l.cancelledBy ? ' cancelled' : '') + (l.roomTakenBy ? ' is-bad' : l.teacherAway ? ' is-ta' : '') + (hit && !hit.lessons.includes(l) ? ' dim' : '') },
+        lessons.length || events.length ? h('div', { class: 'day-lessons' }, [
+          ...lessons.map(l => ({ start: l.timeSlot.start, cls: nameOf(data.classes, l.classId), el: h('div', { class: 'day-lesson' + (l.cancelledBy ? ' cancelled' : '') + (l.roomTakenBy ? ' is-bad' : l.teacherAway ? ' is-ta' : '') },
             h('span', { class: 'time' }, `${l.timeSlot.start}–${l.timeSlot.end}`),
             h('div', null, subjectTag(l.subjectId),
-              h('div', { class: 'who' }, isFlex(l) ? flexSummary(l) : l.teacherId ? nameOf(data.teachers, l.teacherId) : 'sem professor'),
+              h('div', { class: 'who' }, ofClass(l) + (isFlex(l) ? flexSummary(l) : l.teacherId ? nameOf(data.teachers, l.teacherId) : 'sem professor')),
               l.cancelledBy ? dayFlag('', 'Não acontece', `a turma está em ${l.cancelledBy}`) : null,
               l.teacherAway ? dayFlag('ta', 'Com TA', `${(l.awayTeacherIds || []).map(id => nameOf(data.teachers, id)).join(', ')} ${(l.awayTeacherIds || []).length > 1 ? 'estão' : 'está'} em ${l.teacherAway}`) : null,
               l.roomTakenBy ? dayFlag('bad', 'Conflito', `${l.roomTakenBy} usa ${roomOfLesson(l)} neste horário`) : null)) })),
-          ...(d.events || []).map(e => {
+          ...events.map(e => {
             const probs = e.date ? datedIssues.filter(i => i.eventId === e.eventId && i.date === d.date).flatMap(i => i.messages) : [];
-            return { start: e.start, el: h('div', { class: 'day-lesson' + (probs.length ? ' is-bad' : '') + (hit && !hit.events.includes(e) ? ' dim' : '') },
+            return { start: e.start, cls: '', el: h('div', { class: 'day-lesson' + (probs.length ? ' is-bad' : '') },
               h('span', { class: 'time' }, `${e.start}–${e.end}`),
               h('div', null, eventTag(find(data.events, e.eventId) || { name: e.name, color: e.color }),
                 h('div', { class: 'who' }, !e.date ? 'Evento semanal' : e.mine ? 'Evento nesta data' : 'Evento dos professores'),
                 probs.map(m => dayFlag('bad', 'Conflito', m)))) };
           }),
-        ].sort((a, b) => E.toMinutes(a.start) - E.toMinutes(b.start)).map(x => x.el))
-          : (d.holiday ? null : h('p', { class: 'muted' }, 'Sem aulas neste dia.')));
+        ].sort((a, b) => E.toMinutes(a.start) - E.toMinutes(b.start) || a.cls.localeCompare(b.cls, 'pt-BR')).map(x => x.el))
+          : (d.holiday ? null : h('p', { class: 'muted' }, hit ? 'Nada deste filtro neste dia.' : 'Sem aulas neste dia.')));
     }
     // Holidays and breaks of the year, with consecutive days of the same name merged (weekends in between included).
     function holidayGroups() {
       const groups = [];
       let cur = null;
-      exp.days.forEach(d => {
+      days.forEach(d => {
         if (d.isSchoolDay) { cur = null; return; }
         if (!d.holiday) return;
         if (!cur || cur.name !== d.holiday) groups.push(cur = { name: d.holiday, from: d.date, to: d.date, workdays: 0 });
         cur.to = d.date;
-        if (clsCal.weekdays.includes(d.weekday)) cur.workdays++;
+        if (d.workday) cur.workdays++;
       });
       return groups.filter(g => g.workdays);
     }
     function eventsList() {
-      if (!onceEvents.length && !weeklyEvents.length) return h('p', { class: 'muted' }, 'Nenhum evento com esta turma.');
+      if (!onceEvents.length && !weeklyEvents.length) return h('p', { class: 'muted' }, 'Nenhum evento nesta visão.');
       const timeOf = (ev, p) => { const tm = p && E.eventTimes(sy, ev, p.timeSlotId); return tm ? `${tm.start}–${tm.end}` : 'sem horário'; };
       return h('div', { class: 'break-list' },
         onceEvents.length ? h('div', { class: 'side-sub' }, 'Em datas') : null,
         onceEvents.map(ev => {
-          const day = exp.days.find(x => x.date === ev.date);
+          const day = days.find(x => x.date === ev.date);
           const replaced = day ? day.lessons.filter(l => l.cancelledBy === ev.name).length : 0;
           const withTa = day ? day.lessons.filter(l => l.teacherAway === ev.name).length : 0;
           const problems = issuesOf(ev.id);
@@ -4999,19 +5027,18 @@ const SAMPLE_DATA = {
     }
   }
 
-  function exportAnnual() {
-    const sy = currentSchoolYear();
-    const cls = find(data.classes, ui.annualClassId);
-    const cal = calendarOf(sy.id, cls.id);
-    const exp = E.expandCalendar(data, cal);
-    download(`aulas-${slug(cls.name)}-${slug(sy.name)}.json`, {
+  // Lessons of the year in the Calendário view (the school, a class, a teacher…), day by day, with their class.
+  function exportAnnual(sy, days, scope) {
+    download(`aulas-${slug(scope)}-${slug(sy.name)}.json`, {
       exportedAt: new Date().toISOString(),
       schoolYear: { id: sy.id, name: sy.name, startDate: sy.startDate, endDate: sy.endDate },
-      class: { id: cls.id, name: cls.name }, calendar: { id: calOfClass(sy, cls.id).id, name: calOfClass(sy, cls.id).name }, timetableId: cal.id,
-      schoolDays: exp.schoolDays, totalLessons: exp.totalLessons,
-      lessons: exp.days.flatMap(d => d.lessons.map(l => ({
+      view: ui.annualFilter, scope, schoolDays: days.filter(d => d.isSchoolDay).length,
+      totalLessons: days.reduce((n, d) => n + d.lessons.filter(l => !l.cancelledBy).length, 0),
+      lessons: days.flatMap(d => d.lessons.map(l => ({
         date: d.date, weekday: d.weekday, start: l.timeSlot.start, end: l.timeSlot.end,
+        classId: l.classId, class: nameOf(data.classes, l.classId),
         subjectId: l.subjectId, subject: nameOf(data.subjects, l.subjectId), teacherId: l.teacherId, teacher: l.teacherId ? nameOf(data.teachers, l.teacherId) : null,
+        ...(l.cancelledBy ? { cancelledBy: l.cancelledBy } : {}),
         ...(isFlex(l) ? { items: l.items.map(i => ({ subjectId: i.subjectId, subject: nameOf(data.subjects, i.subjectId), teacherId: i.teacherId, teacher: i.teacherId ? nameOf(data.teachers, i.teacherId) : null })) } : {}),
       }))),
     });
