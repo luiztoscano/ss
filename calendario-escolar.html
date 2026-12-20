@@ -168,6 +168,23 @@
   .btn.danger { color: var(--danger); border-color: #f1c6c6; }
   .btn.danger:hover { background: #fff5f5; border-color: var(--danger); color: var(--danger); }
   .btn.sm { padding: 5px 12px; font-size: 11px; }
+  .btn:disabled { opacity: .45; cursor: default; border-color: #d9d9e3; color: inherit; }
+  .grid-actions { display: flex; align-items: center; gap: 8px; }
+  .menu-wrap { position: relative; }
+  .menu-btn { display: inline-flex; align-items: center; gap: 8px; }
+  .menu-btn .caret { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: .8; }
+  .menu-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+  .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 280px; padding: 6px; background: #fff;
+    border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(23,24,26,.14); }
+  .menu-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
+    font: 500 14px var(--font-body); color: var(--text); text-align: left; cursor: pointer; }
+  .menu-item:hover:not(:disabled) { background: var(--primary-soft); }
+  .menu-item:disabled { opacity: .45; cursor: default; }
+  .menu-item.danger { color: var(--danger); }
+  .menu-item.danger:hover:not(:disabled) { background: #fff5f5; }
+  .menu-item small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .menu-item input { margin-top: 3px; accent-color: var(--eleva-orange); }
+  .menu-sep { height: 1px; margin: 5px 4px; background: var(--border); }
   .btn.ghost { border-style: dashed; background: transparent; }
   .icon-btn { border: 0; background: none; cursor: pointer; font-size: 16px; padding: 4px 7px; border-radius: 8px; color: var(--muted); }
   .icon-btn:hover { background: var(--primary-soft); color: var(--eleva-orange-dark); }
@@ -2952,14 +2969,56 @@ const SAMPLE_DATA = {
               : selectEl(rooms.map(r => ({ value: r.id, label: r.name })), ui.roomId, v => { ui.roomId = v; render(); }, { title: 'Espaço' }),
         ui.calView === 'class' && ui.classId && sy.calendars.length > 1 ? h('span', { class: 'badge soft', title: 'Calendário seguido pela turma' }, calOfClass(sy, ui.classId).name) : null,
         h('span', { class: 'spacer' }),
-        h('label', { class: 'check', title: 'Ao gerar de novo, as aulas fixadas permanecem onde estão' }, h('input', { type: 'checkbox', checked: ui.keepLocked, onchange: e => { ui.keepLocked = e.target.checked; } }), 'Manter fixadas'),
-        btn('⚙ Gerar todas', () => runGenerate(null), 'primary', 'Gerar a grade de todas as turmas do ano letivo'),
-        ui.calView === 'class' && ui.classId ? btn('Gerar esta turma', () => runGenerate([ui.classId])) : null,
-        btn(`Desfazer${undoStack.length ? ` (${undoStack.length})` : ''}`, undo, '', undoStack.length ? `Desfazer: ${undoStack[undoStack.length - 1].label} (Ctrl/Cmd+Z)` : 'Nada para desfazer')),
+        gridActions(sy, classes)),
       ui.report ? reportPanel(ui.report) : null,
       ui.calView === 'class' ? classTimetable(sy, ui.classId, validation, issueIds)
         : ui.calView === 'teacher' ? teacherTimetable(sy, ui.teacherId, issueIds)
           : ui.calView === 'subject' ? subjectTimetable(sy, ui.subjectId, validation, issueIds) : roomTimetable(sy, ui.roomId, issueIds));
+  }
+
+  // ------------------------------------------------------------ toolbar actions (menus)
+  // Actions of the weekly grid live in the toolbar: Desfazer, a "Grade" menu for the class in view
+  // and the primary "Gerar" menu. One menu is open at a time; a click outside or Esc closes it.
+  let openMenuKey = null;
+  function menuButton(key, label, items, cls = '') {
+    const open = openMenuKey === key;
+    return h('div', { class: 'menu-wrap' },
+      h('button', { class: 'btn menu-btn ' + cls, 'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
+        onclick: e => { e.stopPropagation(); openMenuKey = open ? null : key; render(); } }, label, h('span', { class: 'caret' })),
+      open ? h('div', { class: 'menu', role: 'menu', onclick: e => e.stopPropagation() }, items.filter(Boolean).map(it => it === '-'
+        ? h('div', { class: 'menu-sep' })
+        : it.check !== undefined
+          ? h('label', { class: 'menu-item' }, h('input', { type: 'checkbox', checked: it.check, onchange: e => { it.onToggle(e.target.checked); render(); } }),
+            h('span', null, it.label, it.hint ? h('small', null, it.hint) : null))
+          : h('button', { class: 'menu-item' + (it.danger ? ' danger' : ''), role: 'menuitem', disabled: !!it.disabled,
+            onclick: () => { openMenuKey = null; render(); it.onClick(); } }, h('span', null, it.label, it.hint ? h('small', null, it.hint) : null)))) : null);
+  }
+  document.addEventListener('click', () => { if (openMenuKey) { openMenuKey = null; render(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && openMenuKey) { openMenuKey = null; render(); } });
+
+  function gridActions(sy, classes) {
+    const cls = ui.calView === 'class' ? find(classes, ui.classId) : null;
+    const cal = cls ? calendarOf(sy.id, cls.id) : null;
+    const lessons = cal ? cal.allocations.length : 0;
+    const locked = cal ? cal.allocations.filter(a => a.locked).length : 0;
+    const last = undoStack[undoStack.length - 1];
+    return h('div', { class: 'grid-actions' },
+      h('button', { class: 'btn', onclick: undo, disabled: !last, title: last ? `Desfazer: ${last.label} (Ctrl/Cmd+Z)` : 'Nada para desfazer' }, 'Desfazer'),
+      cls ? menuButton('grid', 'Grade', [
+        { label: 'Fixar todas as aulas', hint: `${locked} de ${lessons} fixadas`, disabled: !lessons || locked === lessons,
+          onClick: () => { pushUndo('fixar todas'); cal.allocations.forEach(a => { a.locked = true; }); commit('Todas as aulas fixadas'); } },
+        { label: 'Desafixar todas as aulas', disabled: !locked,
+          onClick: () => { pushUndo('desafixar todas'); cal.allocations.forEach(a => { a.locked = false; }); commit('Aulas desafixadas'); } },
+        '-',
+        { label: 'Limpar grade', hint: `Remove as ${lessons} aulas de ${cls.name}`, danger: true, disabled: !lessons,
+          onClick: () => { if (confirm(`Remover todas as aulas de ${cls.name}?`)) { pushUndo('limpar grade'); data.timetables = data.timetables.filter(c => c !== cal); commit('Grade removida'); } } },
+      ]) : null,
+      menuButton('generate', 'Gerar', [
+        cls ? { label: 'Gerar esta turma', hint: cls.name, onClick: () => runGenerate([cls.id]) } : null,
+        { label: 'Gerar todas as turmas', hint: plural(classes.length, 'turma', 'turmas'), disabled: !classes.length, onClick: () => runGenerate(null) },
+        '-',
+        { check: ui.keepLocked, label: 'Manter aulas fixadas', hint: 'Ficam onde estão ao gerar de novo', onToggle: v => { ui.keepLocked = v; } },
+      ], 'primary'));
   }
 
   function reportPanel(rep) {
@@ -3107,10 +3166,7 @@ const SAMPLE_DATA = {
             hasFlexCol ? h('td', null, c.flexRequired || c.flexAllocated
               ? h('span', { class: 'badge ' + (c.flexAllocated === c.flexRequired ? 'ok' : 'warn') }, `${c.flexAllocated}/${c.flexRequired}`)
               : h('span', { class: 'muted' }, '—')) : null)))),
-        cal && cal.allocations.length ? h('div', { class: 'row', style: { marginTop: '12px' } },
-          btn('Fixar todas', () => { pushUndo('fixar todas'); cal.allocations.forEach(a => { a.locked = true; }); commit('Todas as aulas fixadas'); }, 'sm'),
-          btn('Desafixar todas', () => { pushUndo('desafixar todas'); cal.allocations.forEach(a => { a.locked = false; }); commit('Aulas desafixadas'); }, 'sm'),
-          btn('Limpar grade', () => { if (confirm(`Remover todas as aulas de ${cls.name}?`)) { pushUndo('limpar grade'); data.timetables = data.timetables.filter(c => c !== cal); commit('Grade removida'); } }, 'sm danger')) : null);
+        null);
     return h('div', { class: 'two-col cal' }, grid, sidePanel(sy, [
       { key: 'summary', label: 'Matérias', render: summary },
       { key: 'loads', label: 'Professores', render: () => teacherLoadPanel(sy, cls) },
