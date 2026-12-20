@@ -236,24 +236,26 @@
   .list-card table.data { box-shadow: none; border: 0; border-radius: 0; overflow: visible; }
   .list-card table.data thead th { position: sticky; top: 0; z-index: 1; box-shadow: 0 1px 0 var(--border); }
   .list-foot { flex: none; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 14px; border-top: 1px solid var(--border); background: #fbfbfe; font-size: 12px; color: var(--muted); }
-  .list-foot .legend { margin: 0; }
+  .list-foot .legend { margin: 0; font-size: 13.5px; gap: 18px; } .list-foot .legend span::before { width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; }
+  .list-foot .legend .lock svg { width: 13px; height: 13px; }
   .legend .lg-sep { margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--border); }
   .list-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .list-find, .list-bar-end { display: flex; align-items: center; gap: 12px; } .list-bar-end { gap: 24px; }
-  .list-count { font-weight: 600; }
+  .list-count { font-size: 14px; color: var(--muted); padding: 4px 12px; border-radius: 999px; background: #f1f1f7; white-space: nowrap; }
+  .list-count strong { color: var(--text); font-size: 15px; } .list-count.partial { background: #fff1dc; } .list-count.partial strong:first-child { color: var(--eleva-orange-dark); }
   .list-pager { display: flex; align-items: center; gap: 20px; color: var(--muted); }
   .pager-size { display: inline-flex; align-items: center; gap: 8px; } .list-pager select { font-size: 14px; padding: 6px 10px; }
   .pager-nav { display: inline-flex; align-items: center; gap: 6px; }
   .pager-nav .btn { width: 36px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .pg-ico, .pg-ico svg { display: block; width: 16px; height: 16px; } .pg-ico path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .pager-pos { margin: 0 8px; white-space: nowrap; } .pager-pos strong { color: var(--text); }
-  .th-in { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-  .th-arrow { display: inline-flex; } .th-arrow svg { width: 9px; height: 14px; fill: currentColor; } .th-arrow path { opacity: .28; }
+  .th-in { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+  .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
+  .th-arrow { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 26px; margin: -4px 0; border-radius: 5px; } .th-sort:hover .th-arrow { background: #efecf5; } .th-arrow svg { width: 12px; height: 18px; fill: currentColor; } .th-arrow path { opacity: .3; }
   th.sortable:hover .th-arrow path { opacity: .5; }
   .th-arrow.asc .up, .th-arrow.desc .down { opacity: 1; fill: var(--eleva-orange-dark); }
-  .th-filter { background: none; border: 0; padding: 0; width: 22px; height: 22px; border-radius: 5px; cursor: pointer; color: inherit; display: inline-flex; }
-  .th-filter svg { width: 14px; height: 14px; margin: auto; opacity: .4; } .th-filter:hover { background: #efecf5; } .th-filter:hover svg { opacity: .8; }
+  .th-filter { background: none; border: 0; padding: 0; width: 26px; height: 26px; margin: -4px 0; border-radius: 5px; cursor: pointer; color: inherit; display: inline-flex; }
+  .th-filter svg { width: 16px; height: 16px; margin: auto; opacity: .45; } .th-filter:hover { background: #efecf5; } .th-filter:hover svg { opacity: .8; }
   .th-filter.on { color: #fff; background: var(--eleva-orange); } .th-filter.on svg { opacity: 1; }
   .list-popover { position: fixed; z-index: 60; min-width: 200px; max-width: 300px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(20,18,40,.16); padding: 8px 0; }
   .list-popover .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 12px 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
@@ -2757,7 +2759,7 @@ const SAMPLE_DATA = {
   const pagerIcon = d => { const el = h('span', { class: 'pg-ico' }); el.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`; return el; };
   const PG = { first: 'M12 3.5L7.5 8l4.5 4.5M7.5 3.5L3 8l4.5 4.5', prev: 'M10 3.5L5.5 8l4.5 4.5', next: 'M6 3.5L10.5 8 6 12.5', last: 'M4 3.5L8.5 8 4 12.5M8.5 3.5L13 8l-4.5 4.5' };
   // Two stacked triangles; the CSS colors the one of the current direction.
-  const SORT_SVG = '<svg viewBox="0 0 10 16" aria-hidden="true"><path class="up" d="M5 2l4 5H1z"/><path class="down" d="M5 14L1 9h8z"/></svg>';
+  const SORT_SVG = '<svg viewBox="0 0 12 18" aria-hidden="true"><path class="up" d="M6 1l5.5 6.5H.5z"/><path class="down" d="M6 17L.5 10.5h11z"/></svg>';
   const byValue = (a, b) => typeof a === 'number' && typeof b === 'number' ? a - b
     : String(a ?? '').localeCompare(String(b ?? ''), 'pt', { numeric: true, sensitivity: 'base' });
   let listPopover = null;
@@ -2826,9 +2828,9 @@ const SAMPLE_DATA = {
       header();
       tbody.replaceChildren(...(slice.length ? slice.flatMap(it => [].concat(o.row(it)))
         : [h('tr', { class: 'list-none' }, h('td', { colspan: columns.length }, 'Nenhum resultado para a pesquisa e os filtros.'))]));
-      const all = plural(o.items.length, o.noun[0], o.noun[1]);
-      const range = shown.length > size ? `${from + 1}–${from + slice.length} de ` : '';
-      count.textContent = shown.length === o.items.length ? range + all : `${range}${shown.length} (de ${all})`;
+      // What is on screen (after filters and paging) against everything in the list: "2 de 4 turmas".
+      count.replaceChildren(h('strong', null, slice.length), ' de ', h('strong', null, o.items.length), ` ${o.items.length === 1 ? o.noun[0] : o.noun[1]}`);
+      count.classList.toggle('partial', slice.length < o.items.length);
       const go = p => () => { st.page = p; refresh(); tbody.closest('.list-scroll').scrollTop = 0; };
       pager.replaceChildren(
         h('label', { class: 'pager-size' }, 'Por página', selectEl(PAGE_SIZES.map(n => ({ value: n, label: String(n) })), size, v => { ui.listPageSize = +v; st.page = 0; refresh(); })),
@@ -3409,7 +3411,7 @@ const SAMPLE_DATA = {
     const teachersOfSubject = s => teachersOf(sy).filter(t => t.subjectIds.includes(s.id));
     const demandOf = s => classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
     return listPage({
-      key: 'subjects', items: list, noun: ['matéria', 'matérias'], addLabel: '+ Nova matéria', onAdd: () => editSubject(),
+      key: 'subjects', items: list, noun: ['matéria', 'matérias'], addLabel: '+ Novo', onAdd: () => editSubject(),
       empty: emptyState('Nenhuma matéria cadastrada.', btn('+ Nova matéria', () => editSubject(), 'primary')),
       columns: [
         { label: 'Matéria', sort: s => s.name, filter: s => [SUBJECT_KINDS.find(([k]) => k === kindOf(s))], filterOrder: true, title: 'Matéria (filtro por tipo)' },
@@ -3578,7 +3580,7 @@ const SAMPLE_DATA = {
     const problemsOf = ev => issues.filter(i => i.eventId === ev.id && !i.pending);
     const missing = ev => (isOnceEv(ev) ? 1 : ev.perWeek) - ev.placements.length;
     return listPage({
-      key: 'events', items: list, noun: ['evento', 'eventos'], addLabel: '+ Novo evento', onAdd: () => editEvent(),
+      key: 'events', items: list, noun: ['evento', 'eventos'], addLabel: '+ Novo', onAdd: () => editEvent(),
       empty: emptyState('Nenhum evento cadastrado. Eventos, como reuniões e assembleias, ocupam o horário dos professores, das turmas e do espaço.',
         btn('+ Novo evento', () => editEvent(), 'primary')),
       columns: [
@@ -3730,7 +3732,7 @@ const SAMPLE_DATA = {
     const weekSlots = weekCapacity(yearGrid(sy));
     const subjectsIn = r => subjectsOf(sy).filter(s => s.roomId === r.id);
     return listPage({
-      key: 'rooms', items: list, noun: ['espaço', 'espaços'], addLabel: '+ Novo espaço', onAdd: () => editRoom(),
+      key: 'rooms', items: list, noun: ['espaço', 'espaços'], addLabel: '+ Novo', onAdd: () => editRoom(),
       empty: emptyState('Nenhum espaço cadastrado. Cadastre espaços únicos, como quadra ou laboratório, e escolha o espaço no cadastro de cada matéria.', btn('+ Novo espaço', () => editRoom(), 'primary')),
       columns: [
         { label: 'Espaço', sort: r => r.name },
@@ -3783,7 +3785,7 @@ const SAMPLE_DATA = {
     if (!sy) return needYear('Professores');
     const list = teachersOf(sy);
     return listPage({
-      key: 'teachers', items: list, noun: ['professor(a)', 'professores'], addLabel: '+ Novo(a) professor(a)', onAdd: () => editTeacher(),
+      key: 'teachers', items: list, noun: ['professor(a)', 'professores'], addLabel: '+ Novo', onAdd: () => editTeacher(),
       empty: emptyState('Nenhum(a) professor(a) cadastrado(a).', btn('+ Novo(a) professor(a)', () => editTeacher(), 'primary')),
       columns: [
         { label: 'Professor(a)', sort: t => t.name },
@@ -3855,7 +3857,7 @@ const SAMPLE_DATA = {
     const needOf = c => c.requirements.reduce((n, r) => n + r.weeklyLessons, 0) + eventSlotsOf(sy, c.id);
     const hasGrid = c => { const cal = calendarOf(sy.id, c.id); return !!(cal && cal.allocations.length); };
     return listPage({
-      key: 'classes', items: list, noun: ['turma', 'turmas'], addLabel: '+ Nova turma', onAdd: () => editClass(),
+      key: 'classes', items: list, noun: ['turma', 'turmas'], addLabel: '+ Novo', onAdd: () => editClass(),
       empty: emptyState('Nenhuma turma cadastrada.', btn('+ Nova turma', () => editClass(), 'primary')),
       columns: [
         { label: 'Turma', sort: c => c.name },
