@@ -472,9 +472,9 @@
   /* Room around the month cards so their shadows are not clipped by the scroll box. */
   .months-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 8px 2px; margin: -2px -8px 0 -2px; }
   .month.card { padding: 12px 14px 10px; }
-  .sy-stats.kpis { grid-template-columns: repeat(4, auto); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-left: 6px; }
-  .kpis .sy-stat { padding: 6px 18px; white-space: nowrap; }
-  .kpis .sy-stat strong { font-size: 19px; }
+  .annual-stats { flex: none; padding: 0; overflow: hidden; margin-bottom: 12px; }
+  .annual-stats .sy-stats { border: 0; }
+  .annual-stats .sy-stat { white-space: nowrap; }
   .day-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .day-nav { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer;
     border: 1px solid var(--border); background: #fff; color: var(--text); transition: background .15s, border-color .15s, color .15s; }
@@ -4560,15 +4560,18 @@ const SAMPLE_DATA = {
     const kpi = (v, l, title) => h('div', { class: 'sy-stat', title }, h('strong', null, v), h('span', null, l));
     const toolbar = h('div', { class: 'cal-toolbar card' },
       selectEl(classes.map(c => ({ value: c.id, label: c.name })), ui.annualClassId, v => { ui.annualClassId = v; render(); }, { title: 'Turma' }),
-      h('div', { class: 'sy-stats kpis' },
-        kpi(exp.schoolDays, 'dias letivos'), kpi(exp.totalLessons, 'aulas no ano'),
-        kpi(cal.allocations.length, 'aulas/semana'), kpi(offDays, 'dias sem aula', 'Dias úteis sem aula (feriados e recessos)')),
       h('span', { class: 'spacer' }),
       menuButton('annual-export', 'Exportar', [
         { label: 'Aulas do ano (JSON)', hint: 'Todas as aulas da turma, dia a dia', onClick: exportAnnual },
         { label: 'Imprimir', onClick: () => window.print() }]));
 
+    // Totals of the class in the year, in a panel of their own above the months.
+    const statsPanel = h('div', { class: 'card annual-stats' },
+      h('div', { class: 'sy-stats' },
+        kpi(exp.schoolDays, 'dias letivos'), kpi(exp.totalLessons, 'aulas no ano'),
+        kpi(cal.allocations.length, 'aulas/semana'), kpi(offDays, 'dias sem aula', 'Dias úteis sem aula (feriados e recessos)')));
     const monthsCard = h('div', { class: 'months-card' },
+      statsPanel,
       h('div', { class: 'legend' },
         h('span', { style: { '--c': '#fff0dc' } }, 'dia letivo (nº de aulas)'),
         h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
