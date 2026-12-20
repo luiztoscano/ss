@@ -213,6 +213,14 @@
   input[type=checkbox], input[type=radio] { accent-color: var(--eleva-orange); }
   input[type=color] { width: 44px; height: 34px; border: 1.5px solid var(--border); border-radius: 8px; padding: 2px; background: #fff; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .with-help { display: inline-flex; align-items: center; gap: 6px; }
+  .help-tip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; flex: none;
+    border: 1.5px solid currentColor; color: #a19db5; font: 700 10.5px/1 var(--font-body); cursor: help; letter-spacing: 0; text-transform: none; user-select: none; }
+  .help-tip:hover, .help-tip:focus { color: var(--eleva-orange-dark); outline: none; }
+  .help-popup { position: fixed; z-index: 1000; max-width: 280px; padding: 8px 11px; border-radius: 8px; background: #26233a; color: #fff;
+    font: 400 12.5px/1.45 var(--font-body); letter-spacing: 0; text-transform: none; box-shadow: 0 8px 24px rgba(20,18,40,.25); pointer-events: none; }
+  .help-popup::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #26233a; }
+  .help-popup.below::after { bottom: auto; top: -5px; border: 5px solid transparent; border-top: 0; border-bottom-color: #26233a; }
   .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 14px; }
   .grid3.class-head { grid-template-columns: 2fr 1fr 2fr; }
   label.check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
@@ -391,6 +399,7 @@
   table.class-subjects tr.cs-member td { background: #fcfbff; padding-top: 4px; padding-bottom: 4px; }
   table.class-subjects tr.cs-member td:first-child { padding-left: 30px; }
   table.class-subjects tr.cs-member.idle .tag { opacity: .55; }
+  table.class-subjects td select { min-width: 220px; }
   table.class-subjects .in-group { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
   .form-panel input[type=color] { height: 38px; width: 46px; padding: 3px; }
   .ev-places { margin-top: 12px; }
@@ -2726,6 +2735,29 @@ const SAMPLE_DATA = {
   const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.6" r="1.3" fill="#fff" stroke="none"/></svg>';
   function lockIcon() { const el = h('span', { class: 'lock', title: 'Fixada' }); el.innerHTML = LOCK_SVG; return el; }
   function iconBtn(label, onclick, title) { return h('button', { class: 'icon-btn', onclick, title }, label); }
+  // Help mark: a short label stays short, and its explanation shows in a popup while the mouse is over the "?"
+  // (or while it has the keyboard focus). The popup lives on <body>, so no scrolling panel clips it.
+  let helpPopup = null;
+  function hideHelp() { if (helpPopup) { helpPopup.remove(); helpPopup = null; } }
+  function showHelp(el) {
+    hideHelp();
+    helpPopup = h('div', { class: 'help-popup', role: 'tooltip' }, el.dataset.tip);
+    document.body.append(helpPopup);
+    const r = el.getBoundingClientRect(), w = helpPopup.offsetWidth, ph = helpPopup.offsetHeight;
+    const below = r.top - ph - 8 < 8;
+    helpPopup.classList.toggle('below', below);
+    helpPopup.style.top = `${below ? r.bottom + 8 : r.top - ph - 8}px`;
+    helpPopup.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
+  }
+  function helpTip(text) {
+    return h('span', { class: 'help-tip', tabindex: 0, 'aria-label': text, 'data-tip': text,
+      onmouseenter: e => showHelp(e.currentTarget), onmouseleave: hideHelp, onfocus: e => showHelp(e.currentTarget), onblur: hideHelp,
+      // Inside a <label>, a click on the mark must not tick the checkbox or radio.
+      onclick: e => { e.preventDefault(); e.stopPropagation(); } }, '?');
+  }
+  // A label followed by its help mark, for field(), table headers and checkbox or radio labels.
+  const withHelp = (label, tip) => h('span', { class: 'with-help' }, label, helpTip(tip));
+  window.addEventListener('scroll', hideHelp, true);
   function field(label, control, hint) {
     return h('div', { class: 'field' }, h('label', null, label), control, hint ? h('div', { class: 'hint' }, hint) : null);
   }
@@ -2975,6 +3007,7 @@ const SAMPLE_DATA = {
   function openModal(m) { modals.push(m); renderModals(); }
   function closeModal() { modals.pop(); renderModals(); }
   function renderModals() {
+    hideHelp();
     const host = document.getElementById('modals');
     const scroll = [...host.querySelectorAll('.modal-body')].map(b => b.scrollTop);
     host.replaceChildren(...modals.map(m => h('div', { class: 'overlay' },
@@ -2997,6 +3030,7 @@ const SAMPLE_DATA = {
   };
 
   function render() {
+    hideHelp();
     const y = window.scrollY;
     // Panels that scroll on their own keep their position across re-renders.
     const kept = new Map([...document.querySelectorAll('[data-scroll-key]')].map(el => [el.dataset.scrollKey, el.scrollTop]));
@@ -3333,7 +3367,7 @@ const SAMPLE_DATA = {
           }, { class: 'sm' }) : null,
           btn('+ Feriado ou recesso', () => { cal.holidays.push({ id: E.uid('hol'), date: '', endDate: '', description: '' }); renderModals(); }, 'sm primary')),
         cal.holidays.length ? h('table', { class: 'sye-holidays' },
-          h('thead', null, h('tr', null, h('th', null, 'Data'), h('th', null, 'Até (recesso)'), h('th', null, 'Descrição'), h('th', null, 'Dias letivos perdidos'), h('th', null, ''))),
+          h('thead', null, h('tr', null, h('th', null, 'Data'), h('th', null, withHelp('Até', 'Só para recessos: o último dia do período.')), h('th', null, 'Descrição'), h('th', null, 'Dias letivos perdidos'), h('th', null, ''))),
           h('tbody', null, cal.holidays.map((x, i) => {
             const lost = h('td', { class: 'sye-dur' }, String(weekdaysOff(x)));
             const upd = () => { lost.textContent = String(weekdaysOff(x)); if (live.summary) live.summary.replaceChildren(...calendarSummary(cal)); };
@@ -3529,7 +3563,7 @@ const SAMPLE_DATA = {
             h('div', { class: 'row form-row' },
               h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: kind === 'group' ? 'Ex.: Flex' : 'Ex.: Matemática', style: { width: '100%' } }))),
               field('Tipo', h('div', { class: 'seg' }, SUBJECT_KINDS.map(([k, label]) => h('button', { class: kind === k ? 'on' : '', onclick: () => setKind(k) }, label)))),
-              kind === 'group' ? null : field('Espaço físico', selectEl([{ value: '', label: 'Nenhum (sala da turma)' }, ...roomsOf(sy).map(r => ({ value: r.id, label: r.name }))], d.roomId, v => { d.roomId = v || null; })),
+              kind === 'group' ? null : field(withHelp('Espaço físico', 'Espaço único que a matéria usa, como quadra ou laboratório. Nenhum: a aula é na sala da turma.'), selectEl([{ value: '', label: 'Nenhum' }, ...roomsOf(sy).map(r => ({ value: r.id, label: r.name }))], d.roomId, v => { d.roomId = v || null; })),
               field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } }))),
             h('div', { class: 'hint form-hint' }, kind === 'group'
               ? 'Reserva horários da turma para matérias escolhidas na grade, cada uma com seu professor e espaço.'
@@ -3718,7 +3752,7 @@ const SAMPLE_DATA = {
                 ? field('Data', h('input', { type: 'date', value: d.date, min: sy.startDate, max: sy.endDate, onchange: e => { d.date = e.target.value; renderModals(); } }))
                 : field('Vezes por semana', h('input', { type: 'number', min: 1, max: 10, value: d.perWeek, style: { width: '90px' },
                   onchange: e => { d.perWeek = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
-              field('Duração (horários seguidos)', h('input', { type: 'number', min: 1, max: 6, value: d.duration, style: { width: '90px' },
+              field(withHelp('Duração', 'Quantos horários de aula seguidos o evento ocupa.'), h('input', { type: 'number', min: 1, max: 6, value: d.duration, style: { width: '90px' },
                 onchange: e => { d.duration = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
               sy.calendars.length > 1 ? field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), d.calendarId, v => { d.calendarId = v; d.placements = []; renderModals(); })) : null),
             h('div', { class: 'ev-places' }, d.placements.map(placementRow)),
@@ -3972,7 +4006,7 @@ const SAMPLE_DATA = {
         // for more lessons there than the class has of the group.
         const overFlex = d.requirements.flatMap(r => groups.filter(g => inGroup(r, g) > groupWeekly(g)).map(g => ({ r, g })));
         const reqOf = id => d.requirements.find(r => r.subjectId === id);
-        const teacherSelect = r => selectEl([{ value: '', label: 'Automático (o gerador escolhe)' },
+        const teacherSelect = r => selectEl([{ value: '', label: 'Automático' },
           ...teachersOf(sy).filter(t => canTeach(t, r.subjectId, d.id) || t.id === r.teacherId)
             .map(t => ({ value: t.id, label: t.name + (canTeach(t, r.subjectId, d.id) ? '' : ' (não habilitado(a) para a turma)') }))],
           r.teacherId, v => { r.teacherId = v || null; renderModals(); });
@@ -4019,7 +4053,7 @@ const SAMPLE_DATA = {
             sy ? h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok'), title: evSlots ? `Inclui ${plural(evSlots, 'horário', 'horários')} de eventos semanais` : null },
               `${need - evSlots} aulas${evSlots ? ` + ${evSlots} de eventos` : ''} para ${capacity} slots semanais`) : null,
           h('table', { class: 'plain class-subjects' },
-            h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Aulas/semana'), h('th', null, 'Professor(a)'), h('th', null, ''))),
+            h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Aulas/semana'), h('th', null, withHelp('Professor(a)', 'Automático: o gerador escolhe um(a) professor(a) habilitado(a) e livre no horário.')), h('th', null, ''))),
             h('tbody', null, d.requirements.flatMap(r => isGroupId(r.subjectId) ? groupRows(r) : own.has(r) ? [ownRow(r)] : []))),
           h('div', { class: 'row', style: { marginTop: '8px' } },
             // Subjects not yet listed: normal ones, then electives, then grouping subjects.
@@ -4197,7 +4231,7 @@ const SAMPLE_DATA = {
           E.ACTIONS[r.action.type].kind === 'limit' ? h('div', { style: { marginTop: '10px', maxWidth: '200px' } },
             field('Máximo de aulas', numInput(r.action, 'value', { min: 1, max: 20, onedit: refreshPreview }))) : null,
           E.ACTIONS[r.action.type].kind === 'soft' ? h('div', { style: { marginTop: '10px', maxWidth: '200px' } },
-            field('Peso (1 a 10)', numInput(r.action, 'weight', { min: 1, max: 10, onedit: refreshPreview }), 'Quanto maior, mais o gerador se esforça.')) : null),
+            field(withHelp('Peso', 'De 1 a 10. Quanto maior, mais o gerador se esforça para cumprir a regra.'), numInput(r.action, 'weight', { min: 1, max: 10, onedit: refreshPreview }))) : null),
         h('div', { class: 'step' },
           h('div', { class: 'step-title' }, h('span', { class: 'step-n' }, '3'), 'Exceto se… ', h('small', null, '(qualquer uma das exceções)')),
           r.exceptions.map((c, i) => [
@@ -4929,7 +4963,7 @@ const SAMPLE_DATA = {
           field('Professor(a)', selectEl([{ value: '', label: '— sem professor —' }, ...options.map(({ t, ev }) => ({ value: t.id, label: `${t.name} — ${ev.ok ? 'disponível' : ev.hard[0].message}` }))],
             d.teacherId, v => { d.teacherId = v || null; renderModals(); }),
           options.length ? `${options.filter(o => o.ev.ok).length} de ${options.length} professores habilitados estão disponíveis neste horário.` : 'Nenhum professor habilitado para esta matéria.'),
-          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), 'Fixar esta aula (mantida ao gerar novamente)'),
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), withHelp('Fixar esta aula', 'A aula fixada é mantida quando a grade é gerada novamente.')),
           ev ? (ev.ok
             ? h('div', { class: 'alert ok' }, 'Nenhuma restrição obrigatória violada.' + (ev.preference ? ` Regras de preferência: ${ev.preference > 0 ? '+' : ''}${ev.preference}.` : ''))
             : h('div', { class: 'alert warn' }, h('strong', null, 'Atenção — restrições violadas:'), h('ul', null, ev.hard.map(x => h('li', null, x.message))))) : null,
@@ -5018,7 +5052,7 @@ const SAMPLE_DATA = {
               renderModals();
             }, 'sm'),
             h('span', { class: 'spacer' }),
-            h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), 'Fixar (mantido ao gerar novamente)')),
+            h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), withHelp('Fixar', 'O horário fixado é mantido quando a grade é gerada novamente.'))),
           d.items.length ? (total
             ? h('div', { class: 'alert warn', style: { marginTop: '10px' } }, `${plural(total, 'conflito', 'conflitos')} neste horário.`)
             : h('div', { class: 'alert ok', style: { marginTop: '10px' } }, 'Nenhum conflito.')) : null,
@@ -5466,8 +5500,8 @@ const SAMPLE_DATA = {
     };
     return h('div', { class: 'settings-io' },
       h('div', { class: 'row io-mode' },
-        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'replace', onchange: () => { ui.importMode = 'replace'; } }), 'Substituir todos os dados'),
-        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'merge', onchange: () => { ui.importMode = 'merge'; } }), 'Mesclar (atualiza itens com o mesmo id, mantém os demais)')),
+        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'replace', onchange: () => { ui.importMode = 'replace'; } }), withHelp('Substituir todos os dados', 'Apaga os dados atuais e fica só com os do arquivo.')),
+        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'import-mode', checked: ui.importMode === 'merge', onchange: () => { ui.importMode = 'merge'; } }), withHelp('Mesclar', 'Atualiza os itens que têm o mesmo id no arquivo e mantém os demais.'))),
       r ? h('div', null,
         r.errors.length ? h('div', { class: 'alert error' }, h('strong', null, 'Não foi possível importar:'), h('ul', null, r.errors.map(x => h('li', null, x)))) : null,
         r.done ? h('div', { class: 'alert ok' }, r.done) : null,
@@ -5622,7 +5656,8 @@ const SAMPLE_DATA = {
         btn('Apagar todos os dados', () => { if (confirm('Apagar TODOS os dados? Esta ação não pode ser desfeita.')) { data = E.emptyData(); undoStack.length = 0; ui.report = null; commit('Dados apagados'); } }, 'danger')));
   }
   function settingsModel() {
-    return formPanel('Modelo de dados (JSON)', null, codeView(highlightJson(MODEL_DOC), 'settings-code'));
+    return formPanel('Modelo de dados (JSON)', btn('Copiar para a área de transferência', () => copyText(MODEL_DOC, 'Modelo de dados copiado.'), 'sm'),
+      codeView(highlightJson(MODEL_DOC), 'settings-code'));
   }
 
   const MODEL_DOC = `{
