@@ -2520,7 +2520,7 @@ const SAMPLE_DATA = {
           const demand = classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
           const builtIn = s.id === E.FLEX_ID;
           return h('tr', null,
-            h('td', null, subjectTag(s.id), builtIn ? h('span', { class: 'badge soft', style: { marginLeft: '6px' } }, 'pré-cadastrada') : null),
+            h('td', null, subjectTag(s.id)),
             h('td', null, roomOfSubject(s.id) ? roomOfSubject(s.id).name : h('span', { class: 'muted' }, '—')),
             h('td', null, builtIn ? h('span', { class: 'muted' }, '—') : teachers.length ? teachers.map(t => t.name).join(', ') : h('span', { class: 'badge warn' }, 'nenhum')),
             h('td', null, demand),
