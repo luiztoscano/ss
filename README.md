@@ -8,7 +8,7 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 
 1. Abra `calendario-escolar.html` no Chrome, Edge, Firefox ou Safari.
 2. Em **Importar / Exportar**, importe `exemplo-dados.json` (ou clique em *Carregar dados de exemplo*).
-3. Escolha o ano letivo no **seletor do cabeçalho**. Ele vale para todas as telas. Depois cadastre ou ajuste **Matérias**, **Turmas** e **Professores** desse ano, nessa ordem. No cadastro do professor você indica as matérias e as turmas em que ele pode lecionar (*Todas as turmas*, ou só as marcadas). O gerador só usa o professor nessas turmas, inclusive dentro de um Flex. Uma aula colocada à mão fora delas aparece como conflito.
+3. Escolha o ano letivo no **seletor do cabeçalho**. Ele vale para todas as telas. Depois cadastre ou ajuste **Matérias**, **Turmas**, **Professores** e **Eventos** desse ano, nessa ordem. No cadastro do professor você indica as matérias e as turmas em que ele pode lecionar (*Todas as turmas*, ou só as marcadas). O gerador só usa o professor nessas turmas, inclusive dentro de um Flex. Uma aula colocada à mão fora delas aparece como conflito.
 
    Matérias, professores e turmas pertencem a um ano letivo. A tela **Anos letivos** mostra todos os anos. Clicar num card passa a usar aquele ano em todas as telas. *Novo ano letivo* começa vazio. **Duplicar** cria o ano seguinte a partir de um existente, com as datas avançadas um ano, e deixa escolher o que copiar: dias e horários, feriados e recessos, espaços físicos, matérias, professores, turmas, regras e grades semanais (todos marcados por padrão). A cópia é independente: mudar um ano não altera o outro. Excluir um ano exclui também o cadastro e os calendários dele.
 4. Em **Grade semanal**, use o menu **Gerar** (à direita do cabeçalho): *Gerar esta turma*, *Gerar todas as turmas* e a opção *Manter aulas fixadas*. Ao lado ficam **Desfazer** e o menu **Grade** da turma em foco (*Fixar todas as aulas*, *Desafixar todas as aulas*, *Limpar grade*). Ajuste à mão quando precisar:
@@ -47,6 +47,20 @@ Em cada calendário, marque um horário do dia como **Reservado** e dê um nome 
 - **Flex**: matéria pré-cadastrada. Ela aparece na aba *Matérias* só para edição da cor e das regras (por exemplo, "Flex só às sextas"): não pode ser excluída nem renomeada. Ela é escolhida no cadastro da turma, com a quantidade de aulas por semana e sem professor. O gerador só reserva os horários de Flex. Na *Grade semanal*, ao clicar num Flex, você escolhe as matérias que o compõem (uma ou mais), cada uma com seu professor. Cada matéria ocupa o tempo do professor e o espaço físico da matéria, como uma aula comum. Os conflitos aparecem para cada matéria no próprio editor e também nos conflitos da grade. Para criar um Flex num horário vazio, clique no horário e escolha *Flex* como matéria. Ao incluir matérias, o Flex fica fixado, e assim gerar a grade de novo não desfaz a composição.
 - **No Flex/semana**: no cadastro da turma, cada matéria pode pedir aulas dentro dos horários Flex, além das suas aulas/semana (ex.: Matemática com 5 aulas/semana e 2 no Flex). O gerador cria os horários Flex onde a maioria dos professores dessas matérias está livre (respeitando as regras da Flex) e distribui as matérias neles, com um professor livre naquele horário. Num Flex fixado, ele mantém o horário e as matérias já escolhidas e só acrescenta as que faltam. Como a mesma matéria não pode aparecer duas vezes no mesmo Flex, o cadastro avisa quando uma matéria pede mais aulas no Flex do que a turma tem de Flex por semana. O painel *Matérias* da grade mostra o andamento na coluna *Flex*. Nas visões *Professor(a)* e *Espaço*, as matérias de um Flex aparecem com a indicação "Flex".
 
+## Eventos
+
+Eventos, como reuniões, assembleias e palestras, ocupam o horário dos professores e das turmas escolhidos e o espaço físico, se houver. No cadastro você define:
+
+- **Repetição**: *Toda semana*, com quantas vezes por semana, ou *Data única*, com a data.
+- **Duração**: quantos horários de aula seguidos o evento ocupa. Ele não atravessa intervalo nem almoço.
+- **Turmas, professores, espaço** e, com mais de um calendário, o **calendário** cujos horários o evento usa.
+- **Horários**: escolhidos à mão, cada um com conflitos mostrados na hora, ou deixados para o gerador. Um horário marcado como *Fixo* não muda ao gerar.
+- **Regras**: as mesmas do editor de regras, só com condições de dia e horário (ex.: "Permitir somente quarta à tarde").
+
+Ao gerar **todas as turmas**, o gerador escolhe primeiro os horários dos eventos semanais que não estão fixos, onde todos os participantes estão livres. Ele respeita as regras do evento e as regras de dia e horário (bloquear / permitir somente) dos professores e das turmas. Depois aloca as aulas em volta. Se alguma aula ficar de fora, ele tenta outros horários para os eventos e fica com o melhor resultado. O evento de data única é posicionado por último, naquele dia, no horário que tira menos aulas das turmas. Ao gerar uma só turma, os eventos ficam onde estão.
+
+Na *Grade semanal*, os eventos semanais aparecem, com fundo listrado, nas visões *Turma*, *Professor(a)* e *Espaço*; clique para editar. Conflitos de eventos aparecem no grupo *Eventos* da aba *Conflitos*, junto com os eventos ainda sem horário. No *Calendário anual*, o dia com evento de data única ganha um ponto. Na aba *Dia*, o evento aparece entre as aulas, e as aulas da turma que ele substitui aparecem riscadas, fora dos totais. Quando um professor está num evento de outra turma, a aula dele aparece com aviso. As aulas/semana da turma passam a contar os horários de eventos semanais. Um evento não conta na carga máxima de aulas do professor.
+
 ## Regras e condições
 
 Professores, matérias e turmas podem ter regras no estilo das regras de e-mail do Outlook:
@@ -67,6 +81,7 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 | Matéria       | `subjects`    | `schoolYearId`, nome, cor, `roomId` (opcional), `rules` |
 | Professor     | `teachers`    | `schoolYearId`, `subjectIds` habilitados, `classIds` habilitadas (`null` = todas), `maxWeeklyLessons`, `rules` |
 | Turma         | `classes`     | `schoolYearId`, `calendarId`, `requirements` (matéria, aulas/semana, professor opcional, `flexLessons`: aulas dentro do Flex), `rules` |
+| Evento        | `events`      | `schoolYearId`, nome, cor, `recurrence` (`weekly` ou `once`), `perWeek`, `date`, `duration`, `calendarId`, `roomId`, `teacherIds`, `classIds`, `placements` (`{ weekday, timeSlotId, locked }`; em `once`, só `timeSlotId`), `rules` |
 | Grade semanal | `timetables`  | uma por turma e ano letivo, com `allocations` |
 | Slot          | `slot`        | `{ weekday, timeSlotId }`: dia da semana + horário |
 | Alocação      | `allocations` | slot + `subjectId` + `teacherId` + `locked`; num Flex (`subjectId: "flex"`), `items` com `subjectId` e `teacherId` de cada matéria |
