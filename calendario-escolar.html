@@ -86,8 +86,8 @@
   .sy-cal-meta.muted { color: var(--muted); margin-top: 1px; }
   /* school year editor */
   .modal.xl { max-width: 1180px; }
-  .sye-general { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
-  .sye-main { display: grid; grid-template-columns: 250px 1fr; gap: 22px; padding-top: 18px; }
+  .sye-general { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+  .sye-main { display: grid; grid-template-columns: 250px 1fr; gap: 22px; }
   .sye-cals { display: flex; flex-direction: column; gap: 6px; }
   .sye-cals-head { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
   .sye-cal-item { text-align: left; border: 1.5px solid var(--border); background: #fff; border-radius: 12px; padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; transition: border-color .15s, background .15s; }
@@ -240,7 +240,8 @@
   .modal-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 24px; border-top: 1px solid var(--border); background: #fbfbfe; }
 
   /* Regras (estilo Outlook) */
-  .rules { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: #fffbf5; margin-top: 10px; }
+  /* Forms: every editor is made of titled panels with the same look (form-panel, rules, rule-editor steps). */
+  .rules { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: #fcfcfe; margin-top: 10px; }
   .rules-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .rules-head h3 { margin: 0 0 2px; }
   .rule-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -248,7 +249,7 @@
   .rule-item.disabled { opacity: .55; border-left-color: var(--border); }
   .rule-item input[type=checkbox] { margin-top: 4px; }
   .rule-text { flex: 1; } .rule-text .muted { font-size: 13px; margin-top: 2px; }
-  .step { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+  .step { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; background: #fcfcfe; }
   .step-title { font: 400 16px var(--font-head); display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .step-n { width: 26px; height: 26px; border-radius: 50%; background: var(--eleva-orange); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 700 13px var(--font-body); }
   .group { border: 1.5px dashed #e6cfae; border-radius: 10px; padding: 10px; background: #fffbf5; }
@@ -335,6 +336,11 @@
   .form-panel-head h3 { margin: 0; }
   .form-panel .field-head:first-of-type { margin-top: 4px; }
   .form-panel .field { margin-bottom: 0; }
+  .form-panel .form-row { align-items: flex-end; gap: 14px; flex-wrap: nowrap; }
+  .form-panel .grid2 .field, .form-panel .grid3 .field { margin-bottom: 0; }
+  .form-hint { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .form-panel .field-head label.check { font-weight: 500; font-size: 13px; }
+  .form-panel table.plain { background: #fff; border-radius: 8px; }
   .form-panel input[type=color] { height: 38px; width: 46px; padding: 3px; }
   .ev-places { margin-top: 12px; }
   .ev-places:empty { display: none; }
@@ -2690,17 +2696,16 @@ const SAMPLE_DATA = {
     openModal({
       title: `Duplicar ${src.name}`,
       body: () => h('div', null,
-        h('div', { class: 'grid3' },
+        formPanel('Novo ano letivo', null, h('div', { class: 'grid3' },
           field('Nome', textInput(t, 'name')),
           field('Início', h('input', { type: 'date', value: t.startDate, oninput: e => { t.startDate = e.target.value; } })),
-          field('Término', h('input', { type: 'date', value: t.endDate, oninput: e => { t.endDate = e.target.value; } }))),
-        h('h3', null, 'Copiar'),
-        h('div', { class: 'dup-options' }, options.map(([k, label, info, dep, why]) => {
+          field('Término', h('input', { type: 'date', value: t.endDate, oninput: e => { t.endDate = e.target.value; } })))),
+        formPanel('Copiar', null, h('div', { class: 'dup-options' }, options.map(([k, label, info, dep, why]) => {
           const off = dep && !dep();
           return h('label', { class: 'check' + (off ? ' off' : ''), title: off ? why : '' },
             h('input', { type: 'checkbox', checked: o[k] && !off, disabled: off, onchange: e => { o[k] = e.target.checked; renderModals(); } }),
             h('span', null, label), h('span', { class: 'muted' }, off ? why : String(info)));
-        }))),
+        })))),
       footer: () => [btn('Cancelar', closeModal), btn('Duplicar', save, 'primary')],
     });
     function save() {
@@ -2911,13 +2916,12 @@ const SAMPLE_DATA = {
       body: () => {
         const cal = cur();
         return h('div', { class: 'sye' },
-          h('div', { class: 'sye-general' },
+          formPanel('Ano letivo', null, h('div', { class: 'sye-general' },
             field('Nome do ano letivo', textInput(d, 'name', { style: { width: '100%' } })),
             field('Início das aulas', h('input', { type: 'date', value: d.startDate, oninput: e => { d.startDate = e.target.value; refresh(); } })),
-            field('Término das aulas', h('input', { type: 'date', value: d.endDate, oninput: e => { d.endDate = e.target.value; refresh(); } }))),
-          h('div', { class: 'sye-main' },
+            field('Término das aulas', h('input', { type: 'date', value: d.endDate, oninput: e => { d.endDate = e.target.value; refresh(); } })))),
+          formPanel('Calendários', null, h('div', { class: 'sye-main' },
             h('aside', { class: 'sye-cals' },
-              h('div', { class: 'sye-cals-head' }, 'Calendários'),
               d.calendars.map(c => h('button', { class: 'sye-cal-item' + (c === cal ? ' on' : ''), onclick: () => { view.calId = c.id; view.showGen = false; renderModals(); } },
                 h('strong', null, c.name || 'Sem nome'),
                 h('span', null, `${c.weekdays.map(E.weekdayShort).join(' ') || 'sem dias'} · ${plural(E.lessonSlots(c.timeSlots).length, 'aula', 'aulas')}/dia`),
@@ -2939,7 +2943,7 @@ const SAMPLE_DATA = {
               h('div', { class: 'sye-tabs' },
                 h('button', { class: view.tab === 'times' ? 'on' : '', onclick: () => { view.tab = 'times'; renderModals(); } }, 'Semana e horários'),
                 h('button', { class: view.tab === 'holidays' ? 'on' : '', onclick: () => { view.tab = 'holidays'; renderModals(); } }, `Feriados e recessos (${cal.holidays.length})`)),
-              view.tab === 'times' ? timesTab(cal) : holidaysTab(cal))));
+              view.tab === 'times' ? timesTab(cal) : holidaysTab(cal)))));
       },
       footer: () => [btn('Cancelar', closeModal), btn(existing ? 'Salvar' : 'Criar ano letivo', save, 'primary')],
     });
@@ -3036,9 +3040,10 @@ const SAMPLE_DATA = {
     openModal({
       title: 'Matéria: Flex', size: 'lg',
       body: () => h('div', null,
-        h('div', { class: 'row', style: { alignItems: 'flex-end' } },
-          h('div', { style: { flex: 1 } }, field('Nome', h('input', { type: 'text', value: d.name, disabled: true, style: { width: '100%' } }))),
-          field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } }))),
+        formPanel('Matéria', null,
+          h('div', { class: 'row form-row' },
+            h('div', { style: { flex: 1 } }, field('Nome', h('input', { type: 'text', value: d.name, disabled: true, style: { width: '100%' } }))),
+            field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } })))),
         rulesEditor(d.rules, 'subject')),
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
         sy.flex = { color: d.color, rules: d.rules };
@@ -3053,12 +3058,12 @@ const SAMPLE_DATA = {
     openModal({
       title: existing ? `Matéria: ${existing.name}` : 'Nova matéria', size: 'lg',
       body: () => h('div', null,
-        h('div', { class: 'row', style: { alignItems: 'flex-end' } },
-          h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Matemática', style: { width: '100%' } }))),
-          field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } }))),
-        h('div', { class: 'grid2' },
-          field('Espaço físico', selectEl([{ value: '', label: 'Nenhum (sala da turma)' }, ...roomsOf(sy).map(r => ({ value: r.id, label: r.name }))], d.roomId, v => { d.roomId = v || null; }),
-            'Aulas de matérias com o mesmo espaço não podem acontecer no mesmo horário.')),
+        formPanel('Matéria', null,
+          h('div', { class: 'row form-row' },
+            h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Matemática', style: { width: '100%' } }))),
+            field('Espaço físico', selectEl([{ value: '', label: 'Nenhum (sala da turma)' }, ...roomsOf(sy).map(r => ({ value: r.id, label: r.name }))], d.roomId, v => { d.roomId = v || null; })),
+            field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } }))),
+          h('div', { class: 'hint form-hint' }, 'Aulas de matérias com o mesmo espaço não podem acontecer no mesmo horário.')),
         rulesEditor(d.rules, 'subject')),
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
         if (!d.name.trim()) return toast('Informe o nome da matéria.', 'error');
@@ -3237,7 +3242,7 @@ const SAMPLE_DATA = {
     openModal({
       title: existing ? `Espaço: ${existing.name}` : 'Novo espaço',
       body: () => h('div', null,
-        field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Quadra', style: { width: '100%' } }))),
+        formPanel('Espaço', null, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Quadra', style: { width: '100%' } })))),
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
         if (!d.name.trim()) return toast('Informe o nome do espaço.', 'error');
         upsert(data.rooms, d);
@@ -3297,15 +3302,19 @@ const SAMPLE_DATA = {
     openModal({
       title: existing ? `Professor(a): ${existing.name}` : 'Novo(a) professor(a)', size: 'lg',
       body: () => h('div', null,
-        h('div', { class: 'grid2' },
-          field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Maria Oliveira' })),
-          field('Carga máxima semanal (aulas)', numInput(d, 'maxWeeklyLessons', { min: 0, placeholder: 'sem limite' }))),
-        field('Matérias que pode lecionar', chips(ofYear(data.subjects, find(data.schoolYears, d.schoolYearId)).map(s => ({ value: s.id, label: s.name, color: s.color })), d.subjectIds,
-          v => { toggleIn(d.subjectIds, v); renderModals(); })),
-        field('Turmas em que pode lecionar', h('div', null,
-          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !d.classIds,
-            onchange: e => { d.classIds = e.target.checked ? null : yearClasses.map(c => c.id); renderModals(); } }), 'Todas as turmas'),
-          d.classIds ? chips(yearClasses.map(c => ({ value: c.id, label: c.name })), d.classIds, v => { toggleIn(d.classIds, v); renderModals(); }) : null)),
+        formPanel('Professor(a)', null,
+          h('div', { class: 'row form-row' },
+            h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Maria Oliveira', style: { width: '100%' } }))),
+            field('Carga máxima semanal (aulas)', numInput(d, 'maxWeeklyLessons', { min: 0, placeholder: 'sem limite', style: { width: '160px' } })))),
+        formPanel('Habilitações', null,
+          h('div', { class: 'field-head' }, h('label', null, 'Matérias que pode lecionar')),
+          chips(ofYear(data.subjects, find(data.schoolYears, d.schoolYearId)).map(s => ({ value: s.id, label: s.name, color: s.color })), d.subjectIds,
+            v => { toggleIn(d.subjectIds, v); renderModals(); }),
+          h('div', { class: 'field-head' }, h('label', null, 'Turmas em que pode lecionar'),
+            h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !d.classIds,
+              onchange: e => { d.classIds = e.target.checked ? null : yearClasses.map(c => c.id); renderModals(); } }), 'Todas as turmas')),
+          d.classIds ? chips(yearClasses.map(c => ({ value: c.id, label: c.name })), d.classIds, v => { toggleIn(d.classIds, v); renderModals(); })
+            : h('p', { class: 'muted small', style: { margin: 0 } }, 'Pode lecionar em qualquer turma do ano letivo.')),
         rulesEditor(d.rules, 'teacher')),
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
         if (!d.name.trim()) return toast('Informe o nome.', 'error');
@@ -3368,11 +3377,14 @@ const SAMPLE_DATA = {
         const flexWeekly = d.requirements.filter(r => r.subjectId === E.FLEX_ID).reduce((n, r) => n + (Number(r.weeklyLessons) || 0), 0);
         const overFlex = d.requirements.filter(r => r.subjectId !== E.FLEX_ID && (Number(r.flexLessons) || 0) > flexWeekly);
         return h('div', null,
-          h('div', { class: 'grid2' },
-            field('Nome', textInput(d, 'name', { placeholder: 'Ex.: 6º Ano A', style: { width: '100%' } })),
-            field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), cal.id, v => { d.calendarId = v; renderModals(); }),
-              `${cal.weekdays.map(E.weekdayShort).join(', ')} · ${plural(E.lessonSlots(cal.timeSlots).length, 'aula', 'aulas')} por dia`)),
-          h('h3', null, 'Matérias e carga semanal'),
+          formPanel('Turma', null,
+            h('div', { class: 'grid2' },
+              field('Nome', textInput(d, 'name', { placeholder: 'Ex.: 6º Ano A', style: { width: '100%' } })),
+              field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), cal.id, v => { d.calendarId = v; renderModals(); }),
+                `${cal.weekdays.map(E.weekdayShort).join(', ')} · ${plural(E.lessonSlots(cal.timeSlots).length, 'aula', 'aulas')} por dia`))),
+          formPanel('Matérias e carga semanal',
+            sy ? h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok'), title: evSlots ? `Inclui ${plural(evSlots, 'horário', 'horários')} de eventos semanais` : null },
+              `${need - evSlots} aulas${evSlots ? ` + ${evSlots} de eventos` : ''} para ${capacity} slots semanais`) : null,
           h('table', { class: 'plain' },
             h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Aulas/semana'), h('th', { title: 'Aulas por semana desta matéria dentro dos horários Flex da turma, além das aulas/semana' }, 'No Flex/semana'), h('th', null, 'Professor(a)'), h('th', null, ''))),
             h('tbody', null, d.requirements.map((r, i) => h('tr', null,
@@ -3397,12 +3409,9 @@ const SAMPLE_DATA = {
             }, 'sm'),
             btn('+ Todas as matérias', () => {
               subjects.filter(s => !used.has(s.id)).forEach(s => d.requirements.push({ subjectId: s.id, weeklyLessons: 2, teacherId: null })); renderModals();
-            }, 'sm ghost'),
-            h('span', { class: 'spacer' }),
-            sy ? h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok'), title: evSlots ? `Inclui ${plural(evSlots, 'horário', 'horários')} de eventos semanais` : null },
-              `${need - evSlots} aulas${evSlots ? ` + ${evSlots} de eventos` : ''} para ${capacity} slots semanais`) : null),
-          overFlex.length ? h('div', { class: 'alert warn', style: { marginTop: '8px' } },
-            `${overFlex.map(r => `${nameOf(data.subjects, r.subjectId)}: ${r.flexLessons} no Flex`).join('; ')}, mas a turma tem ${flexWeekly ? `só ${flexWeekly} Flex` : 'nenhum Flex'} por semana. A mesma matéria não pode aparecer duas vezes no mesmo Flex.`) : null,
+            }, 'sm ghost')),
+          overFlex.length ? h('div', { class: 'alert warn', style: { marginTop: '8px', marginBottom: 0 } },
+            `${overFlex.map(r => `${nameOf(data.subjects, r.subjectId)}: ${r.flexLessons} no Flex`).join('; ')}, mas a turma tem ${flexWeekly ? `só ${flexWeekly} Flex` : 'nenhum Flex'} por semana. A mesma matéria não pode aparecer duas vezes no mesmo Flex.`) : null),
           rulesEditor(d.rules, 'class'));
       },
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
