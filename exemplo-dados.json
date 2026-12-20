@@ -536,7 +536,7 @@
       "rules": [
         {
           "id": "rule-flex-1",
-          "name": "Manhã: 6º A terças e quintas, 7º e 8º quartas e sextas, às 11:10",
+          "name": "Manhã: 6A terças e quintas, 7A e 8A quartas e sextas, às 11:10",
           "enabled": true,
           "conditionGroups": [
             {
@@ -594,7 +594,7 @@
         },
         {
           "id": "rule-flex-2",
-          "name": "Tarde: 6º B terças e quintas às 13:00",
+          "name": "Tarde: 6B terças e quintas às 13:00",
           "enabled": true,
           "conditionGroups": [
             {
@@ -1019,7 +1019,7 @@
   "classes": [
     {
       "id": "c-6a",
-      "name": "6º Ano A",
+      "name": "6A",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-integral",
       "gradeId": "grade-6",
@@ -1147,7 +1147,7 @@
     },
     {
       "id": "c-6b",
-      "name": "6º Ano B",
+      "name": "6B",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-tarde",
       "gradeId": "grade-6",
@@ -1304,7 +1304,7 @@
     },
     {
       "id": "c-7a",
-      "name": "7º Ano A",
+      "name": "7A",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-integral",
       "gradeId": "grade-7",
@@ -1432,7 +1432,7 @@
     },
     {
       "id": "c-8a",
-      "name": "8º Ano A",
+      "name": "8A",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-integral",
       "gradeId": "grade-8",

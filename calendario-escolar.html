@@ -2529,12 +2529,12 @@ const SAMPLE_DATA = {
     // Grouping subjects: they reserve slots of a class for the subjects chosen inside them.
     { id: 'subj-flex', schoolYearId: 'sy-2027', name: 'Flex', color: '#7c6fd6', group: { regular: true, elective: false, subjectIds: ['subj-por', 'subj-mat', 'subj-ing'] }, rules: [
       // "Allow only" blocks every lesson its conditions do not match, so each rule exempts the classes of the other one.
-      { id: 'rule-flex-1', name: 'Manhã: 6º A terças e quintas, 7º e 8º quartas e sextas, às 11:10', enabled: true,
+      { id: 'rule-flex-1', name: 'Manhã: 6A terças e quintas, 7A e 8A quartas e sextas, às 11:10', enabled: true,
         conditionGroups: [
           { conditions: [{ field: 'class', operator: 'in', values: ['c-6a'] }, { field: 'slot', operator: 'in', values: ['2@11:10', '4@11:10'] }] },
           { conditions: [{ field: 'class', operator: 'in', values: ['c-7a', 'c-8a'] }, { field: 'slot', operator: 'in', values: ['3@11:10', '5@11:10'] }] },
         ], exceptions: [{ field: 'class', operator: 'in', values: ['c-6b'] }], action: { type: 'allowOnly' } },
-      { id: 'rule-flex-2', name: 'Tarde: 6º B terças e quintas às 13:00', enabled: true,
+      { id: 'rule-flex-2', name: 'Tarde: 6B terças e quintas às 13:00', enabled: true,
         conditionGroups: [{ conditions: [{ field: 'slot', operator: 'in', values: ['2@13:00', '4@13:00'] }] }],
         exceptions: [{ field: 'class', operator: 'in', values: ['c-6a', 'c-7a', 'c-8a'] }], action: { type: 'allowOnly' } },
     ] },
@@ -2580,7 +2580,7 @@ const SAMPLE_DATA = {
     { id: 't-camila', schoolYearId: 'sy-2027', name: 'Camila Nunes', subjectIds: ['subj-prog'], maxWeeklyLessons: null, rules: [] },
     { id: 't-marcos', schoolYearId: 'sy-2027', name: 'Marcos Vieira', subjectIds: ['subj-cin'], maxWeeklyLessons: null, rules: [] },
   ],
-  classes: ['6º Ano A', '6º Ano B', '7º Ano A', '8º Ano A'].map((name, i) => ({
+  classes: ['6A', '6B', '7A', '8A'].map((name, i) => ({
     id: ['c-6a', 'c-6b', 'c-7a', 'c-8a'][i], name, schoolYearId: 'sy-2027', calendarId: i === 1 ? 'calendar-tarde' : 'calendar-integral',
     gradeId: ['grade-6', 'grade-6', 'grade-7', 'grade-8'][i],
     requirements: [
@@ -2592,8 +2592,8 @@ const SAMPLE_DATA = {
       { subjectId: 'subj-ing', weeklyLessons: 2, teacherId: i === 0 ? 't-maria' : null },
       { subjectId: 'subj-art', weeklyLessons: 1, teacherId: null },
       { subjectId: 'subj-edf', weeklyLessons: 2, teacherId: null },
-      // Flex (normal subjects), by the rules of the Flex: 6º A on Tuesdays and Thursdays and 7º/8º on Wednesdays and
-      // Fridays at 11:10; the 6º B (afternoon calendar) on Tuesdays and Thursdays at 13:00.
+      // Flex (normal subjects), by the rules of the Flex: 6A on Tuesdays and Thursdays and 7A/8A on Wednesdays and
+      // Fridays at 11:10; the 6B (afternoon calendar) on Tuesdays and Thursdays at 13:00.
       { subjectId: 'subj-flex', weeklyLessons: 2, teacherId: null },
       // Electives: one slot of each group a week, with every elective of the group in it.
       { subjectId: 'subj-tech', weeklyLessons: 1, teacherId: null },
@@ -2601,7 +2601,7 @@ const SAMPLE_DATA = {
       ...['subj-rob', 'subj-ia', 'subj-prog'].map(subjectId => ({ subjectId, weeklyLessons: 0, teacherId: null, groupLessons: { 'subj-tech': 1 } })),
       ...['subj-tea', 'subj-cin', 'subj-mus'].map(subjectId => ({ subjectId, weeklyLessons: 0, teacherId: null, groupLessons: { 'subj-arts': 1 } })),
     ].map(r => {
-      // Inside the Flex: Matemática and Português (Inglês instead of Português in the 8º, whose Flex runs with the 7º's).
+      // Inside the Flex: Matemática and Português (Inglês instead of Português in the 8A, whose Flex runs with the 7A's).
       const inFlex = { 'subj-mat': 2, [i === 3 ? 'subj-ing' : 'subj-por']: 2 };
       return inFlex[r.subjectId] ? { ...r, groupLessons: { 'subj-flex': inFlex[r.subjectId] } } : r;
     }),
@@ -4044,7 +4044,7 @@ const SAMPLE_DATA = {
         return h('div', null,
           formPanel('Turma', null,
             h('div', { class: 'grid3 class-head' },
-              field('Nome', textInput(d, 'name', { placeholder: 'Ex.: 6º Ano A', style: { width: '100%' } })),
+              field('Nome', textInput(d, 'name', { placeholder: 'Ex.: 6A', style: { width: '100%' } })),
               field('Série', selectEl([{ value: '', label: '—' }, ...data.grades.map(g => ({ value: g.id, label: g.name }))], d.gradeId,
                 v => { d.gradeId = v || null; }, { style: { width: '100%' } })),
               field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), cal.id, v => { d.calendarId = v; renderModals(); }),
@@ -5537,7 +5537,7 @@ const SAMPLE_DATA = {
       h('div', { class: 'grid2 settings-grid' },
         formPanel('Pedido', null,
           h('textarea', { class: 'io-text prompt-ask', spellcheck: true, value: ui.promptDraft,
-            placeholder: 'Ex.: Crie a turma 9º Ano A com as mesmas matérias do 8º Ano A.\nEx.: A professora Ana não pode dar aula às sextas.',
+            placeholder: 'Ex.: Crie a turma 9A com as mesmas matérias da 8A.\nEx.: A professora Ana não pode dar aula às sextas.',
             oninput: e => { ui.promptDraft = e.target.value; update(); } }),
           h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, btn('Copiar prompt', copy, 'primary'))),
         formPanel('Prompt', null, preview)));
@@ -5702,7 +5702,7 @@ const SAMPLE_DATA = {
     }]
   }],
   "classes": [{                          // Turmas
-    "id": "c-6a", "name": "6º Ano A", "schoolYearId": "sy-2027", "calendarId": "calendar-integral",
+    "id": "c-6a", "name": "6A", "schoolYearId": "sy-2027", "calendarId": "calendar-integral",
     "gradeId": "grade-6",                // série (de "grades") ou null
     "requirements": [
       { "subjectId": "subj-mat", "weeklyLessons": 5, "teacherId": null,
