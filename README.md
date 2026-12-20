@@ -39,10 +39,10 @@ Professores e espaços são compartilhados entre calendários: os conflitos são
 
 Em cada calendário, marque um horário do dia como **Reservado** e dê um nome (ex.: Almoço, Intervalo). Esses horários nunca recebem aulas: o gerador os ignora, arrastar uma aula para lá é recusado, e a grade mostra uma faixa com o nome. Eles também não contam como janelas dos professores nem na capacidade de aulas.
 
-## Espaços físicos e eletivas
+## Espaços físicos e Flex
 
 - **Espaços** (aba *Espaços*): ambientes únicos, como quadra ou laboratório. Uma matéria pode ter um espaço fixo, escolhido no cadastro da matéria. A lista de espaços mostra quais matérias usam cada um. Duas aulas de matérias com o mesmo espaço nunca ficam no mesmo horário, mesmo em turmas diferentes. Na *Grade semanal*, a visão **Espaço** mostra a ocupação de cada um.
-- **Eletivas**: marque a matéria como *Eletiva*. Eletivas diferentes da mesma turma podem dividir o horário (cada aluno escolhe uma) e aparecem empilhadas na célula. O gerador tenta colocá-las juntas. Uma matéria comum não divide o horário com nada. Ao arrastar uma eletiva sobre outras eletivas, ela se junta a elas. Para incluir mais uma eletiva num horário, abra uma delas e use *+ Eletiva neste horário*.
+- **Flex**: matéria pré-cadastrada (não aparece na aba *Matérias*). Ela é escolhida no cadastro da turma, com a quantidade de aulas por semana e sem professor. O gerador só reserva os horários de Flex. Na *Grade semanal*, ao clicar num Flex, você escolhe as matérias que o compõem (uma ou mais), cada uma com seu professor. Cada matéria ocupa o tempo do professor e o espaço físico da matéria, como uma aula comum. Os conflitos aparecem para cada matéria no próprio editor e também nos conflitos da grade. Para criar um Flex num horário vazio, clique no horário e escolha *Flex* como matéria. Ao incluir matérias, o Flex fica fixado, e assim gerar a grade de novo não desfaz a composição. Nas visões *Professor(a)* e *Espaço*, as matérias de um Flex aparecem com a indicação "Flex".
 
 ## Regras e condições
 
@@ -61,14 +61,16 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 | Ano Letivo    | `schoolYears` | nome, período e `calendars` (um ou mais) |
 | Calendário    | `schoolYears[].calendars` | nome, dias letivos (`weekdays` 1–7), horários (`timeSlots`, com `reserved` e `label` opcionais), feriados (`holidays`) |
 | Espaço físico | `rooms`       | `schoolYearId`, nome |
-| Matéria       | `subjects`    | `schoolYearId`, nome, cor, `roomId` (opcional), `elective`, `rules` |
+| Matéria       | `subjects`    | `schoolYearId`, nome, cor, `roomId` (opcional), `rules` |
 | Professor     | `teachers`    | `schoolYearId`, `subjectIds` habilitados, `maxWeeklyLessons`, `rules` |
 | Turma         | `classes`     | `schoolYearId`, `calendarId`, `requirements` (matéria, aulas/semana, professor opcional), `rules` |
 | Grade semanal | `timetables`  | uma por turma e ano letivo, com `allocations` |
 | Slot          | `slot`        | `{ weekday, timeSlotId }`: dia da semana + horário |
-| Alocação      | `allocations` | slot + `subjectId` + `teacherId` + `locked` |
+| Alocação      | `allocations` | slot + `subjectId` + `teacherId` + `locked`; num Flex (`subjectId: "flex"`), `items` com `subjectId` e `teacherId` de cada matéria |
 
 A aba *Importar / Exportar* mostra o esquema completo comentado (versão 2). Arquivos da versão 1 são convertidos ao importar: os dias, horários e feriados do ano viram o calendário principal, e `calendars` (as grades) passa a se chamar `timetables`.
+
+Arquivos com matérias eletivas (`elective`) são convertidos ao importar: as eletivas de cada turma viram um Flex com a maior carga semanal entre elas, e os horários que elas dividiam viram aulas Flex com essas matérias.
 
 Arquivos antigos, de antes de matérias e professores terem `schoolYearId`, são convertidos ao importar. Com um só ano, o cadastro passa a pertencer a ele. Com vários anos, o cadastro é copiado para cada ano.
 
