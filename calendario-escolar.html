@@ -319,8 +319,10 @@
   .lesson-stack .lesson { flex: 1; }
   .lesson-stack .lesson strong { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .lesson-stack .lesson span { overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
-  .lesson .lock { position: absolute; right: 6px; top: 5px; width: 15px; height: 15px; color: var(--eleva-ink); line-height: 0; }
-  .lesson .lock svg { width: 100%; height: 100%; display: block; }
+  /* Outside the grid (lists), the lock sits small after the text it refers to. */
+  .lock { display: inline-block; width: 12px; height: 12px; margin-left: 6px; vertical-align: -1px; color: var(--muted); line-height: 0; }
+  .lock svg { width: 100%; height: 100%; display: block; }
+  .lesson .lock { position: absolute; right: 6px; top: 5px; width: 15px; height: 15px; margin: 0; color: var(--eleva-ink); }
   .lesson.issue { box-shadow: 0 0 0 2px var(--danger); }
   .lesson.event { border-left-style: dashed; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 6px, transparent 6px 12px) !important; }
   .ev-kind .field { margin-bottom: 0; }
@@ -3094,7 +3096,7 @@ const SAMPLE_DATA = {
             h('td', null, ev.teacherIds.length ? h('span', { title: ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().join(', ') },
               ev.teacherIds.length <= 3 ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().join(', ') : plural(ev.teacherIds.length, 'professor(a)', 'professores'))
               : h('span', { class: 'muted' }, '—')),
-            h('td', null, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
+            h('td', { class: 'nw' }, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
             h('td', { class: 'nw' }, ev.placements.map(p => h('div', null, placementText(sy, ev, p), p.locked ? lockIcon() : null)),
               ev.placements.length < want ? h('span', { class: 'badge warn' }, ev.placements.length ? `falta${want - ev.placements.length > 1 ? 'm' : ''} ${want - ev.placements.length}` : 'a definir') : null,
               bad ? h('span', { class: 'badge hard', style: { marginLeft: '4px' } }, 'conflito') : null),
