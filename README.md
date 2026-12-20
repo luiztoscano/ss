@@ -10,11 +10,11 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 2. Em **Configurações › Importar**, importe `exemplo-dados.json`, escolhendo o arquivo ou colando o conteúdo (ou use *Carregar dados de exemplo* em *Configurações › Manutenção*).
 3. Escolha o ano letivo no **seletor do cabeçalho**. Ele vale para todas as telas. Depois cadastre ou ajuste **Espaços**, **Matérias**, **Turmas**, **Professores** e **Eventos** desse ano, nessa ordem. No cadastro do professor você indica as matérias e as turmas em que ele pode lecionar (*Todas as turmas*, ou só as marcadas). O gerador só usa o professor nessas turmas, inclusive dentro de uma agrupadora. Uma aula colocada à mão fora delas aparece como conflito.
 
-   As cinco telas têm o mesmo formato. A tabela ocupa a altura da janela e rola por dentro, com o cabeçalho fixo. Acima dela fica a **pesquisa**, que ignora acentos e busca também nas matérias, professores, turmas e espaço de cada linha.
+   As cinco telas têm o mesmo formato. A tabela ocupa a altura da janela e rola por dentro, com o cabeçalho fixo. A barra acima do cabeçalho tem, à esquerda, a **pesquisa**, que ignora acentos e busca também nas matérias, professores, turmas e espaço de cada linha.
 
    - **Ordenar:** clique no título da coluna (crescente, decrescente, sem ordem).
    - **Filtrar:** o funil ao lado do título abre os valores existentes na coluna. Marque um ou mais; o funil ativo fica laranja e *Limpar filtros* desfaz a pesquisa e todos os filtros.
-   - **Paginar:** a barra acima do cabeçalho tem a contagem (ex.: "1–10 de 16 professores"), *Por página* (10, 25, 50, 100) e os botões de primeira, anterior, próxima e última página. O cabeçalho e o rodapé da tabela ficam fixos; só as linhas rolam. A legenda fica no rodapé: cores das matérias normais, eletivas e agrupadoras, e os símbolos da tela.
+   - **Paginar:** à direita da barra ficam *Por página* (10, 25, 50, 100), os botões de primeira, anterior, próxima e última página (desabilitados quando não há para onde ir) e o botão *Novo*. O cabeçalho e o rodapé da tabela ficam fixos; só as linhas rolam. O rodapé tem a legenda à esquerda (cores das matérias normais, eletivas e agrupadoras, e os símbolos da tela) e a contagem à direita (ex.: "1–10 de 16 professores").
 
    O título de cada coluna mostra, ao passar o mouse, a descrição completa (ex.: *Aulas/sem.*: aulas por semana somando todas as turmas).
 

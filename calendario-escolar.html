@@ -227,9 +227,8 @@
   /* List screens: toolbar, table filling the window, footer with legend and count. */
   main.container:has(.list-page) { padding-bottom: 24px; }
   .list-page { display: flex; flex-direction: column; min-height: 360px; height: calc(100vh - var(--header-h, 68px) - var(--footer-h, 44px) - 40px); }
-  .list-toolbar { position: static; }
   input[type=search].list-search { width: 260px; border: 1.5px solid var(--border); border-radius: 8px; padding: 7px 10px; background: #fff; }
-  .list-toolbar .on { border-color: var(--eleva-orange); box-shadow: 0 0 0 2px #ffe3c4; }
+  .list-bar .list-search.on { border-color: var(--eleva-orange); box-shadow: 0 0 0 2px #ffe3c4; }
   .link-btn { background: none; border: 0; padding: 0 4px; color: var(--eleva-orange-dark); cursor: pointer; font: 600 13px var(--font-body); text-decoration: underline; }
   .link-btn[hidden] { display: none; }
   .list-card { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -240,7 +239,8 @@
   .list-foot .legend { margin: 0; }
   .legend .lg-sep { margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--border); }
   .list-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
-  .list-count { font-weight: 600; color: var(--text); }
+  .list-find, .list-bar-end { display: flex; align-items: center; gap: 12px; } .list-bar-end { gap: 24px; }
+  .list-count { font-weight: 600; }
   .list-pager { display: flex; align-items: center; gap: 20px; color: var(--muted); }
   .pager-size { display: inline-flex; align-items: center; gap: 8px; } .list-pager select { font-size: 14px; padding: 6px 10px; }
   .pager-nav { display: inline-flex; align-items: center; gap: 6px; }
@@ -2843,11 +2843,10 @@ const SAMPLE_DATA = {
     }
     refresh();
     return h('section', { class: 'list-page' },
-      h('div', { class: 'cal-toolbar card list-toolbar' }, search, clear, h('span', { class: 'spacer' }), btn(o.addLabel, o.onAdd, 'primary')),
       h('div', { class: 'card list-card' },
-        h('div', { class: 'list-bar' }, count, pager),
+        h('div', { class: 'list-bar' }, h('span', { class: 'list-find' }, search, clear), h('span', { class: 'list-bar-end' }, pager, btn(o.addLabel, o.onAdd, 'primary'))),
         h('div', { class: 'list-scroll', onscroll: closeListPopover }, h('table', { class: 'data' }, h('thead', null, head), tbody)),
-        h('div', { class: 'list-foot' }, o.legend && o.legend.length ? h('div', { class: 'legend' }, o.legend) : h('span', null))));
+        h('div', { class: 'list-foot' }, o.legend && o.legend.length ? h('div', { class: 'legend' }, o.legend) : h('span', null), count)));
   }
   // Legend items, the same in every screen: a color swatch (as in the Calendário), or an icon.
   const swatch = (color, text, cls = '') => h('span', { class: cls, style: { '--c': color } }, text);
