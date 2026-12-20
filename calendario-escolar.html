@@ -4056,10 +4056,11 @@ const SAMPLE_DATA = {
             h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Aulas/semana'), h('th', null, withHelp('Professor(a)', 'Automático: o gerador escolhe um(a) professor(a) habilitado(a) e livre no horário.')), h('th', null, ''))),
             h('tbody', null, d.requirements.flatMap(r => isGroupId(r.subjectId) ? groupRows(r) : own.has(r) ? [ownRow(r)] : []))),
           h('div', { class: 'row', style: { marginTop: '8px' } },
-            // Subjects not yet listed: normal ones, then electives, then grouping subjects.
+            // Subjects not yet listed: normal ones, then grouping subjects. Electives enter a class only inside its
+            // grouping subjects, so they are not offered on their own.
             selectEl([{ value: '', label: '+ Adicionar matéria…' },
-              ...['normal', 'elective', 'group'].flatMap(k => choices.filter(x => kindOf(x) === k && !shown.has(x.id))
-                .map(x => ({ value: x.id, label: x.name + (k === 'elective' ? ' (eletiva)' : k === 'group' ? ' (agrupadora)' : '') })))],
+              ...['normal', 'group'].flatMap(k => choices.filter(x => kindOf(x) === k && !shown.has(x.id))
+                .map(x => ({ value: x.id, label: x.name + (k === 'group' ? ' (agrupadora)' : '') })))],
               '', v => { if (v) { addSubject(v); renderModals(); } }, { class: 'add-subject' }),
             btn('+ Todas as matérias', () => {
               subjects.filter(x => !shown.has(x.id) && !x.elective).forEach(x => addSubject(x.id));
