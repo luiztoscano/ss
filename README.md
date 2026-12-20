@@ -19,7 +19,7 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
    - as visões **Turma**, **Professor(a)**, **Matéria** e **Espaço** mostram a semana de cada um. A visão **Matéria** junta as aulas da matéria em todas as turmas (inclusive dentro de Flex) e mostra, por turma, as aulas e as aulas no Flex alocadas. Escolhendo *Flex*, ela mostra os horários Flex de todas as turmas.
 
    A aba **Professores**, ao lado da aba **Matérias** da turma, mostra a carga semanal de cada professor somando todas as turmas do ano letivo, inclusive as de outros segmentos. A barra separa esta turma das outras. Abaixo dela vêm: turmas, dias na escola, janelas (horários vagos entre aulas no mesmo dia) e aulas que ainda cabem. O filtro alterna entre *Desta turma*, *Habilitados* e *Todos*, e o painel se atualiza a cada mudança.
-5. Em **Calendário anual**, veja a grade projetada sobre os dias letivos, descontados feriados e recessos.
+5. Em **Calendário anual**, veja a grade projetada sobre os dias letivos, descontados feriados e recessos. A tela cabe na janela: os indicadores ficam na barra fixa, os meses rolam dentro do próprio painel e o painel lateral tem as abas Dia, Matérias e Feriados.
 6. Em **Importar / Exportar**, use *Exportar <ano>* para salvar só o ano selecionado ou *Exportar todos os anos* para salvar tudo.
 
 Os dados ficam salvos no navegador (localStorage). Para levar a outro computador ou compartilhar, envie o HTML junto com o arquivo JSON exportado.
