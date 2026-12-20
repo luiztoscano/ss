@@ -452,6 +452,11 @@
   .kpis { display: flex; gap: 18px; margin-left: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; flex-wrap: wrap; }
   .kpi b { font: 400 19px var(--font-head); color: var(--text); margin-right: 5px; vertical-align: -1px; }
   .day-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .day-nav { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 1px solid var(--border); background: #fff; color: var(--text); transition: background .15s, border-color .15s, color .15s; }
+  .day-nav svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .day-nav:hover:not(:disabled) { background: #fff4e6; border-color: var(--eleva-orange); color: var(--eleva-orange); }
+  .day-nav:disabled { opacity: .35; cursor: default; }
   .day-title { flex: 1; text-align: center; } .day-title h3 { margin: 0; font-size: 17px; } .day-title small { color: var(--muted); font-size: 12px; }
   .day-lesson { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .day-lesson .time { flex: none; width: 92px; font-size: 12.5px; color: var(--muted); padding-top: 3px; white-space: nowrap; }
@@ -1777,7 +1782,7 @@ const Engine = (() => {
         const cancel = onceToday.find(o => o.mine && overlapsLesson(o, l));
         const teachers = allocationLessons(l).map(x => x.teacherId).filter(Boolean);
         const away = !cancel && onceToday.find(o => !o.mine && overlapsLesson(o, l) && o.teacherIds.some(id => teachers.includes(id)));
-        return cancel ? { ...l, cancelledBy: cancel.name } : away ? { ...l, teacherAway: away.name } : l;
+        return cancel ? { ...l, cancelledBy: cancel.name } : away ? { ...l, teacherAway: away.name, awayTeacherIds: teachers.filter(id => away.teacherIds.includes(id)) } : l;
       });
       for (const l of lessons) {
         if (l.cancelledBy) continue;
@@ -1785,6 +1790,9 @@ const Engine = (() => {
         if (isFlexId(l.subjectId)) for (const i of l.items || []) result.totals[i.subjectId] = (result.totals[i.subjectId] || 0) + 1;
         result.totalLessons++;
       }
+      // Dated events with only teachers of this class: lessons go on with a TA, but the day still shows the event.
+      for (const o of onceToday) if (!o.mine && lessons.some(l => l.teacherAway === o.name)) events.push(o);
+      events.sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
       if (isSchoolDay) result.schoolDays++;
       result.eventCount += events.length;
       result.days.push({ date, weekday, holiday: holiday ? (holiday.description || 'Feriado') : null, isSchoolDay, lessons, events });
@@ -2369,6 +2377,12 @@ const SAMPLE_DATA = {
   }
 
   // ------------------------------------------------------------ helpers
+  // Small stroked SVG icon (chevrons and the like) from a path.
+  function chevron(d) {
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', d);
+    svg.append(path); return svg;
+  }
   function h(tag, props, ...children) {
     const el = document.createElement(tag);
     let value;
@@ -4425,7 +4439,8 @@ const SAMPLE_DATA = {
     });
     const breaks = holidayGroups();
     // Events of the class: on a date (highlighted in the months) and every week.
-    const onceEvents = eventsOf(sy).filter(ev => isOnceEv(ev) && ev.date && ev.classIds.includes(cls.id)).sort((a, b) => a.date.localeCompare(b.date));
+    const touched = new Set(exp.days.flatMap(d => (d.events || []).filter(e => e.date).map(e => e.eventId)));
+    const onceEvents = eventsOf(sy).filter(ev => isOnceEv(ev) && ev.date && (ev.classIds.includes(cls.id) || touched.has(ev.id))).sort((a, b) => a.date.localeCompare(b.date));
     const weeklyEvents = eventsOf(sy).filter(ev => !isOnceEv(ev) && ev.classIds.includes(cls.id));
     const monthShort = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
     const shortDate = iso => `${Number(iso.slice(8))} ${monthShort(iso)}`;
@@ -4506,9 +4521,9 @@ const SAMPLE_DATA = {
       const go = x => { ui.annualDate = x.date; ui.revealMonth = x.date.slice(0, 7); render(); };
       return h('div', null,
         h('div', { class: 'day-head' },
-          h('button', { class: 'btn sm', disabled: !prev, title: 'Dia letivo anterior', onclick: () => go(prev) }, '‹'),
+          h('button', { class: 'day-nav', disabled: !prev, title: 'Dia letivo anterior', 'aria-label': 'Dia letivo anterior', onclick: () => go(prev) }, chevron('M10 3 5 8l5 5')),
           h('div', { class: 'day-title' }, h('h3', null, date), h('small', null, weekday)),
-          h('button', { class: 'btn sm', disabled: !next, title: 'Próximo dia letivo', onclick: () => go(next) }, '›')),
+          h('button', { class: 'day-nav', disabled: !next, title: 'Próximo dia letivo', 'aria-label': 'Próximo dia letivo', onclick: () => go(next) }, chevron('M6 3l5 5-5 5'))),
         d.holiday ? h('div', { class: 'alert error' }, d.holiday) : null,
         d.lessons.length || (d.events || []).length ? h('div', { class: 'day-lessons' }, [
           ...d.lessons.map(l => ({ start: l.timeSlot.start, el: h('div', { class: 'day-lesson' + (l.cancelledBy ? ' cancelled' : '') },
@@ -4516,10 +4531,10 @@ const SAMPLE_DATA = {
             h('div', null, subjectTag(l.subjectId),
               h('div', { class: 'who' }, isFlex(l) ? flexSummary(l) : l.teacherId ? nameOf(data.teachers, l.teacherId) : 'sem professor'),
               l.cancelledBy ? h('div', { class: 'note' }, `Não acontece: ${l.cancelledBy}`) : null,
-              l.teacherAway ? h('div', { class: 'note warn' }, `Professor(a) em ${l.teacherAway}`) : null)) })),
+              l.teacherAway ? h('div', { class: 'note' }, `Aula com TA: ${(l.awayTeacherIds || []).map(id => nameOf(data.teachers, id)).join(', ')} em ${l.teacherAway}`) : null)) })),
           ...(d.events || []).map(e => ({ start: e.start, el: h('div', { class: 'day-lesson' },
             h('span', { class: 'time' }, `${e.start}–${e.end}`),
-            h('div', null, eventTag(find(data.events, e.eventId) || { name: e.name, color: e.color }), h('div', { class: 'who' }, e.date ? 'Evento nesta data' : 'Evento semanal'))) })),
+            h('div', null, eventTag(find(data.events, e.eventId) || { name: e.name, color: e.color }), h('div', { class: 'who' }, !e.date ? 'Evento semanal' : e.mine ? 'Evento nesta data' : 'Evento dos professores'))) })),
         ].sort((a, b) => E.toMinutes(a.start) - E.toMinutes(b.start)).map(x => x.el))
           : (d.holiday ? null : h('p', { class: 'muted' }, 'Sem aulas neste dia.')));
     }
@@ -4544,11 +4559,12 @@ const SAMPLE_DATA = {
         onceEvents.map(ev => {
           const day = exp.days.find(x => x.date === ev.date);
           const replaced = day ? day.lessons.filter(l => l.cancelledBy === ev.name).length : 0;
+          const withTa = day ? day.lessons.filter(l => l.teacherAway === ev.name).length : 0;
           return h('button', { class: 'break-item ev' + (ui.annualDate === ev.date ? ' on' : ''),
             onclick: () => { ui.annualDate = ev.date; ui.revealMonth = ev.date.slice(0, 7); render(); } },
             h('span', { class: 'when' }, `${shortDate(ev.date)} · ${timeOf(ev, ev.placements[0])}`),
             h('span', { class: 'what' }, ev.name),
-            h('span', { class: 'n' }, replaced ? `substitui ${plural(replaced, 'aula', 'aulas')}` : ''));
+            h('span', { class: 'n' }, replaced ? `substitui ${plural(replaced, 'aula', 'aulas')}` : withTa ? `${plural(withTa, 'aula', 'aulas')} com TA` : ''));
         }),
         weeklyEvents.length ? h('div', { class: 'side-sub' }, 'Toda semana') : null,
         weeklyEvents.map(ev => h('button', { class: 'break-item ev', title: 'Editar o evento', onclick: () => editEvent(ev) },
