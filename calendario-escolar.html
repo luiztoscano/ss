@@ -210,6 +210,7 @@
     border: 1.5px solid var(--border); border-radius: 8px; padding: 7px 10px; background: #fff; min-width: 0;
   }
   input:focus, select:focus { outline: 3px solid var(--eleva-cream); border-color: var(--eleva-orange); }
+  select:disabled, input:disabled { background: #f4f3f8; color: var(--text); opacity: 1; cursor: not-allowed; border-style: dashed; }
   input[type=checkbox], input[type=radio] { accent-color: var(--eleva-orange); }
   input[type=color] { width: 44px; height: 34px; border: 1.5px solid var(--border); border-radius: 8px; padding: 2px; background: #fff; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
@@ -4815,7 +4816,8 @@ const SAMPLE_DATA = {
       if (here.length || evHere.length) return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px', height: '100%' } }, here.map(a =>
         lessonBox(a, withRoom(a.subjectId, nameOf(data.classes, a.classId) + (a.viaFlex ? ' · ' + nameOf(data.subjects, a.groupId) : '')), issueIds.has(a.id) || many, () => openAllocationEditor(sy, a.classId, w, a.slot.timeSlotId, a.id))),
         evHere.map(o => eventBox(o, 'Evento', issueIds.has(o.ev.id) || many)));
-      return teacherUnavailable(teacher, w, t) ? h('div', { class: 'free-cell unavailable', title: 'Indisponível pelas regras' }, 'indisponível') : h('div', { class: 'free-cell', style: { cursor: 'default' } }, '');
+      return teacherUnavailable(teacher, w, t) ? h('div', { class: 'free-cell unavailable', title: 'Indisponível pelas regras' }, 'indisponível')
+        : addCell(sy, w, t, { teacherId: teacher.id });
     });
     const perClass = {};
     mine.forEach(a => { perClass[a.classId] = (perClass[a.classId] || 0) + 1; });
@@ -4839,7 +4841,7 @@ const SAMPLE_DATA = {
       : lessonsOf(sy, a => a.subjectId === subjectId);
     const grid = timetable(yearGrid(sy), (w, t) => {
       const here = mine.filter(x => inRow(x, w, t)).sort((a, b) => nameOf(data.classes, a.classId).localeCompare(nameOf(data.classes, b.classId)));
-      if (!here.length) return h('div', { class: 'free-cell', style: { cursor: 'default' } }, '');
+      if (!here.length) return addCell(sy, w, t, { subjectId });
       const line = a => flex ? flexSummary(a)
         : withRoom(a.subjectId, [a.teacherId ? nameOf(data.teachers, a.teacherId) : 'sem professor', a.viaFlex ? nameOf(data.subjects, a.groupId) : null].filter(Boolean).join(' · '));
       const box = a => lessonBox(a, line(a), issueIds.has(a.id), () => openAllocationEditor(sy, a.classId, w, a.slot.timeSlotId, a.id), false, nameOf(data.classes, a.classId));
@@ -4877,7 +4879,7 @@ const SAMPLE_DATA = {
       const here = mine.filter(x => inRow(x, w, t));
       const evHere = evs.filter(o => within(o, w, t));
       const many = here.length + evHere.length > 1;
-      if (!here.length && !evHere.length) return h('div', { class: 'free-cell', style: { cursor: 'default' } }, '');
+      if (!here.length && !evHere.length) return addCell(sy, w, t, { subjectIds: [...ids] });
       const box = a => lessonBox(a, `${nameOf(data.classes, a.classId)}${a.viaFlex ? ' · ' + nameOf(data.subjects, a.groupId) : ''}${a.teacherId ? ' · ' + nameOf(data.teachers, a.teacherId) : ''}`, issueIds.has(a.id) || many, () => openAllocationEditor(sy, a.classId, w, a.slot.timeSlotId, a.id));
       const boxes = [...here.map(box), ...evHere.map(o => eventBox({ ...o, ev: { ...o.ev, roomId: null } }, 'Evento', issueIds.has(o.ev.id) || many))];
       return boxes.length === 1 ? boxes[0] : h('div', { class: 'lesson-stack' }, boxes);
@@ -4888,6 +4890,48 @@ const SAMPLE_DATA = {
         h('div', null, subjects.length ? subjects.map(s => subjectTag(s.id)) : h('span', { class: 'muted' }, 'Nenhuma matéria usa este espaço.')),
         h('p', null, h('strong', null, `${slots} de ${weekCapacity(yearGrid(sy))}`), ' horários ocupados por semana'),
         btn('Editar espaço', () => editRoom(room), 'sm')) }]));
+  }
+
+  // Adding a lesson from a grid that is not a class's (teacher, subject, room). The "+" of an empty cell opens the
+  // lesson editor of the class view with a field for the class: the classes free at that time (their calendar has
+  // the slot, with no lesson nor weekly event in it), those that fit the view first (they have the subject, one of
+  // the teacher's or one of the room's). In the teacher view, only classes the teacher may teach.
+  // preset: { teacherId } (teacher view) | { subjectId } (subject view) | { subjectIds } (room view).
+  function freeClassesAt(sy, w, t, preset) {
+    const teacher = preset.teacherId ? find(data.teachers, preset.teacherId) : null;
+    const wanted = preset.subjectId ? [preset.subjectId] : preset.subjectIds || (teacher ? teacher.subjectIds : []);
+    const evs = weeklyOccurrences(sy, () => true);
+    return classesOf(sy).flatMap(c => {
+      const cal = calOfClass(sy, c.id);
+      const slot = cal.weekdays.includes(w) ? E.lessonSlots(cal.timeSlots).find(x => (t.ids ? t.ids.has(x.id) : x.id === t.id)) : null;
+      if (!slot) return [];
+      const tt = calendarOf(sy.id, c.id);
+      if (tt && tt.allocations.some(a => Number(a.slot.weekday) === w && a.slot.timeSlotId === slot.id)) return [];
+      if (evs.some(o => o.ev.classIds.includes(c.id) && occursIn(o, w, slot))) return [];
+      if (teacher && !E.teachesClass(teacher, c.id)) return [];
+      return [{ c, slot, fits: wanted.some(id => c.requirements.some(r => r.subjectId === id)) }];
+    }).sort((x, y) => (y.fits - x.fits) || byName(x.c, y.c));
+  }
+  function addCell(sy, w, t, preset) {
+    // The "+" shows only where some class can take the lesson.
+    const list = freeClassesAt(sy, w, t, preset);
+    if (!list.length) return h('div', { class: 'free-cell', style: { cursor: 'default' } }, '');
+    return h('div', { class: 'free-cell', title: 'Adicionar aula', onclick: () => {
+      // A grouping subject has an editor of its own, for one class: with several free classes, the class comes first.
+      if (preset.subjectId && isGroupId(preset.subjectId) && list.length > 1) {
+        let pick = list[0].c.id;
+        return openModal({
+          title: `Nova aula — ${E.weekdayName(w)}, ${t.start}–${t.end}`,
+          body: () => h('div', null, field('Turma', selectEl(list.map(x => ({ value: x.c.id, label: x.c.name })), pick, v => { pick = v; }, { style: { width: '100%' } }))),
+          footer: () => [btn('Cancelar', closeModal), btn('Continuar', () => {
+            const x = list.find(y => y.c.id === pick);
+            closeModal();
+            openAllocationEditor(sy, x.c.id, w, x.slot.id, null, { ...preset, classes: [x] });
+          }, 'primary')],
+        });
+      }
+      openAllocationEditor(sy, list[0].c.id, w, list[0].slot.id, null, { ...preset, classes: list });
+    } }, '+');
   }
 
   function runGenerate(classIds) {
@@ -4923,46 +4967,87 @@ const SAMPLE_DATA = {
     return h('div', { class: 'alert warn', style: { marginTop: '10px' } }, h('strong', null, 'Em datas específicas:'),
       h('ul', null, list.map(x => h('li', null, `${fmtDate(x.date)}: ${x.event} usa ${x.room} neste horário`))));
   }
-  function openAllocationEditor(sy, classId, weekday, timeSlotId, allocationId) {
-    const cls = find(data.classes, classId);
-    const ts = timeSlotMap(sy).get(timeSlotId);
+  // Lesson editor: class, subject and teacher, in this order. The field of the view the lesson comes from is chosen
+  // and disabled: the class in the class view (and for a lesson that exists), the teacher in the teacher view, the
+  // subject in the subject view; in the room view, none. From the other views, `preset.classes` holds the classes
+  // free at that time.
+  function openAllocationEditor(sy, classId, weekday, timeSlotId, allocationId, preset = null) {
     const cal0 = calendarOf(sy.id, classId);
     const existing = allocationId && cal0 ? cal0.allocations.find(a => a.id === allocationId) : null;
     if (isFlex(existing)) return openFlexEditor(sy, classId, existing);
-    const coverage = E.validateCalendars(data, sy.id).coverage.filter(c => c.classId === classId);
-    const missing = coverage.find(c => c.allocated < c.required);
-    const d = existing ? clone(existing) : { id: E.uid('alloc'), slot: { weekday, timeSlotId }, subjectId: missing ? missing.subjectId
-      : ((cls.requirements[0] || {}).subjectId || ''), teacherId: null, locked: true };
-    if (isFlex(d)) return openFlexEditor(sy, classId, { ...d, teacherId: null, items: [] });
+    const choices = !existing && preset && preset.classes && preset.classes.length ? preset.classes : null;
+    const presetTeacher = !existing && preset && preset.teacherId ? find(data.teachers, preset.teacherId) : null;
+    const validation = E.validateCalendars(data, sy.id);
     const st = E.buildState(data, sy.id, { excludeAllocationId: existing ? existing.id : null });
+    const d = existing ? clone(existing) : { id: E.uid('alloc'), slot: { weekday, timeSlotId }, subjectId: '', teacherId: null, locked: false };
+    let cls, ts, coverage;
     const ctxBase = () => ({ classId, subjectId: d.subjectId, weekday, timeSlot: ts });
-    if (!existing && d.subjectId) {
-      // Suggest the teacher already teaching this subject to the class, else the first available one.
+    // Suggest the teacher already teaching this subject to the class, else the first available one; the teacher of the view if they can.
+    function suggestTeacher() {
+      if (!d.subjectId || isGroupId(d.subjectId)) { d.teacherId = null; return; }
       const cov = coverage.find(c => c.subjectId === d.subjectId);
       const req = cls.requirements.find(r => r.subjectId === d.subjectId);
       d.teacherId = (req && req.teacherId) || (cov && cov.teacherIds[0]) ||
         (teachersOf(sy).find(t => canTeach(t, d.subjectId, classId) && E.evaluate(st, { ...ctxBase(), teacherId: t.id }).ok) || {}).id || null;
+      if (presetTeacher) d.teacherId = presetTeacher.id;
+    }
+    // The class of the lesson: its slot at this time, its coverage and, for a new lesson, the suggested subject and teacher.
+    function setClass(id) {
+      classId = id; cls = find(data.classes, id);
+      if (choices) { timeSlotId = choices.find(x => x.c.id === id).slot.id; d.slot = { weekday, timeSlotId }; }
+      ts = timeSlotMap(sy).get(timeSlotId);
+      coverage = validation.coverage.filter(c => c.classId === id);
+      if (existing) return;
+      const missing = id2 => coverage.some(c => c.subjectId === id2 && c.allocated < c.required);
+      const inClass = id2 => cls.requirements.some(r => r.subjectId === id2);
+      const pool = preset && preset.subjectId ? [preset.subjectId]
+        : presetTeacher ? presetTeacher.subjectIds.filter(inClass)
+          : cls.requirements.map(r => r.subjectId);
+      d.subjectId = pool.find(missing) || pool[0] || (presetTeacher && presetTeacher.subjectIds[0]) || '';
+      suggestTeacher();
+    }
+    setClass(classId);
+    // A new lesson of a grouping subject (suggested, or the subject of the view) goes to the group editor.
+    if (!choices || choices.length === 1) {
+      if (isFlex(d) || (!existing && isGroupId(d.subjectId))) return openFlexEditor(sy, classId, { ...d, teacherId: null, items: [] });
     }
     const evalNow = () => d.subjectId ? E.evaluate(st, { ...ctxBase(), teacherId: d.teacherId }) : null;
+    const locked = existing || !choices ? 'class' : presetTeacher ? 'teacher' : preset && preset.subjectId ? 'subject' : null;
+    const classOptions = choices ? choices.map(x => x.c) : [cls];
 
     openModal({
-      title: `${cls.name} — ${E.weekdayName(weekday)}, ${ts.start}–${ts.end}`,
+      title: `${existing ? 'Aula' : 'Nova aula'} — ${E.weekdayName(weekday)}, ${ts.start}–${ts.end}`,
       body: () => {
         const inReq = new Set(cls.requirements.map(r => r.subjectId));
-        const subjects = subjectsOf(sy).sort((a, b) => (inReq.has(b.id) - inReq.has(a.id)) || byName(a, b));
+        // With the teacher of the view, only the teacher's subjects make sense.
+        const subjects = subjectsOf(sy).filter(s => !presetTeacher || presetTeacher.subjectIds.includes(s.id) || s.id === d.subjectId)
+          .sort((a, b) => (inReq.has(b.id) - inReq.has(a.id)) || byName(a, b));
         const options = teachersOf(sy).filter(t => canTeach(t, d.subjectId, classId) || t.id === d.teacherId)
           .map(t => ({ t, ev: E.evaluate(st, { ...ctxBase(), teacherId: t.id }) }));
         const ev = evalNow();
         const cov = coverage.find(c => c.subjectId === d.subjectId);
         return h('div', null,
+          field('Turma', selectEl(classOptions.map(c => ({ value: c.id, label: c.name })), classId, v => {
+            // The subject and teacher chosen stay when the new class allows them; otherwise the class's own suggestion.
+            const keep = { subjectId: d.subjectId, teacherId: d.teacherId };
+            setClass(v);
+            if (keep.subjectId && find(data.classes, v).requirements.some(r => r.subjectId === keep.subjectId)) {
+              d.subjectId = keep.subjectId;
+              d.teacherId = keep.teacherId && canTeach(find(data.teachers, keep.teacherId), keep.subjectId, v) ? keep.teacherId : null;
+              if (!d.teacherId) suggestTeacher();
+            }
+            renderModals();
+          }, { disabled: locked === 'class' }), choices ? `${plural(choices.length, 'turma livre', 'turmas livres')} neste horário.` : null),
           field('Matéria', selectEl([{ value: '', label: '— selecione —' }, ...subjects.map(s => ({ value: s.id, label: s.name + (inReq.has(s.id) ? '' : ' (fora da matriz da turma)') }))],
             d.subjectId, v => {
-              if (isGroupId(v)) { closeModal(); return openFlexEditor(sy, classId, { id: d.id, slot: d.slot, subjectId: v, teacherId: null, locked: true, items: [] }, existing); }
-              d.subjectId = v; if (!options.some(o => o.t.id === d.teacherId)) d.teacherId = null; renderModals();
-            }),
+              if (isGroupId(v)) { closeModal(); return openFlexEditor(sy, classId, { id: d.id, slot: d.slot, subjectId: v, teacherId: null, locked: d.locked, items: [] }, existing); }
+              d.subjectId = v;
+              if (!options.some(o => o.t.id === d.teacherId) || !canTeach(find(data.teachers, d.teacherId) || { subjectIds: [] }, v, classId)) suggestTeacher();
+              renderModals();
+            }, { disabled: locked === 'subject' }),
           cov ? `${cls.name} tem ${cov.allocated} de ${cov.required} aulas semanais desta matéria${existing && existing.subjectId === d.subjectId ? ' (incluindo esta)' : ''}.` : null),
           field('Professor(a)', selectEl([{ value: '', label: '— sem professor —' }, ...options.map(({ t, ev }) => ({ value: t.id, label: `${t.name} — ${ev.ok ? 'disponível' : ev.hard[0].message}` }))],
-            d.teacherId, v => { d.teacherId = v || null; renderModals(); }),
+            d.teacherId, v => { d.teacherId = v || null; renderModals(); }, { disabled: locked === 'teacher' }),
           options.length ? `${options.filter(o => o.ev.ok).length} de ${options.length} professores habilitados estão disponíveis neste horário.` : 'Nenhum professor habilitado para esta matéria.'),
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), withHelp('Fixar esta aula', 'A aula fixada é mantida quando a grade é gerada novamente.')),
           ev ? (ev.ok
