@@ -8,7 +8,7 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 
 1. Abra `calendario-escolar.html` no Chrome, Edge, Firefox ou Safari.
 2. Em **Importar / Exportar**, importe `exemplo-dados.json` (ou clique em *Carregar dados de exemplo*).
-3. Escolha o ano letivo no **seletor do cabeçalho**. Ele vale para todas as telas. Depois cadastre ou ajuste **Matérias**, **Professores** e **Turmas** desse ano.
+3. Escolha o ano letivo no **seletor do cabeçalho**. Ele vale para todas as telas. Depois cadastre ou ajuste **Matérias**, **Turmas** e **Professores** desse ano, nessa ordem. No cadastro do professor você indica as matérias e as turmas em que ele pode lecionar (*Todas as turmas*, ou só as marcadas). O gerador só usa o professor nessas turmas, inclusive dentro de um Flex. Uma aula colocada à mão fora delas aparece como conflito.
 
    Matérias, professores e turmas pertencem a um ano letivo. A tela **Anos letivos** mostra todos os anos. Clicar num card passa a usar aquele ano em todas as telas. *Novo ano letivo* começa vazio. **Duplicar** cria o ano seguinte a partir de um existente, com as datas avançadas um ano, e deixa escolher o que copiar: dias e horários, feriados e recessos, espaços físicos, matérias, professores, turmas, regras e grades semanais (todos marcados por padrão). A cópia é independente: mudar um ano não altera o outro. Excluir um ano exclui também o cadastro e os calendários dele.
 4. Em **Grade semanal**, clique em **Gerar todas as turmas**. Ajuste à mão quando precisar:
@@ -43,7 +43,7 @@ Em cada calendário, marque um horário do dia como **Reservado** e dê um nome 
 
 - **Espaços** (aba *Espaços*): ambientes únicos, como quadra ou laboratório. Uma matéria pode ter um espaço fixo, escolhido no cadastro da matéria. A lista de espaços mostra quais matérias usam cada um. Duas aulas de matérias com o mesmo espaço nunca ficam no mesmo horário, mesmo em turmas diferentes. Na *Grade semanal*, a visão **Espaço** mostra a ocupação de cada um.
 - **Flex**: matéria pré-cadastrada. Ela aparece na aba *Matérias* só para edição da cor e das regras (por exemplo, "Flex só às sextas"): não pode ser excluída nem renomeada. Ela é escolhida no cadastro da turma, com a quantidade de aulas por semana e sem professor. O gerador só reserva os horários de Flex. Na *Grade semanal*, ao clicar num Flex, você escolhe as matérias que o compõem (uma ou mais), cada uma com seu professor. Cada matéria ocupa o tempo do professor e o espaço físico da matéria, como uma aula comum. Os conflitos aparecem para cada matéria no próprio editor e também nos conflitos da grade. Para criar um Flex num horário vazio, clique no horário e escolha *Flex* como matéria. Ao incluir matérias, o Flex fica fixado, e assim gerar a grade de novo não desfaz a composição.
-- **No Flex/semana**: no cadastro da turma, cada matéria pode pedir aulas dentro dos horários Flex, além das suas aulas/semana (ex.: Matemática com 5 aulas/semana e 2 no Flex). O gerador cria os horários Flex e distribui essas matérias neles, com um professor livre naquele horário. Ele nunca altera um Flex fixado, mas conta as matérias que já estão nele. Como a mesma matéria não pode aparecer duas vezes no mesmo Flex, o cadastro avisa quando uma matéria pede mais aulas no Flex do que a turma tem de Flex por semana. O painel *Matérias* da grade mostra o andamento na coluna *Flex*. Nas visões *Professor(a)* e *Espaço*, as matérias de um Flex aparecem com a indicação "Flex".
+- **No Flex/semana**: no cadastro da turma, cada matéria pode pedir aulas dentro dos horários Flex, além das suas aulas/semana (ex.: Matemática com 5 aulas/semana e 2 no Flex). O gerador cria os horários Flex onde a maioria dos professores dessas matérias está livre (respeitando as regras da Flex) e distribui as matérias neles, com um professor livre naquele horário. Num Flex fixado, ele mantém o horário e as matérias já escolhidas e só acrescenta as que faltam. Como a mesma matéria não pode aparecer duas vezes no mesmo Flex, o cadastro avisa quando uma matéria pede mais aulas no Flex do que a turma tem de Flex por semana. O painel *Matérias* da grade mostra o andamento na coluna *Flex*. Nas visões *Professor(a)* e *Espaço*, as matérias de um Flex aparecem com a indicação "Flex".
 
 ## Regras e condições
 
@@ -63,7 +63,7 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 | Calendário    | `schoolYears[].calendars` | nome, dias letivos (`weekdays` 1–7), horários (`timeSlots`, com `reserved` e `label` opcionais), feriados (`holidays`) |
 | Espaço físico | `rooms`       | `schoolYearId`, nome |
 | Matéria       | `subjects`    | `schoolYearId`, nome, cor, `roomId` (opcional), `rules` |
-| Professor     | `teachers`    | `schoolYearId`, `subjectIds` habilitados, `maxWeeklyLessons`, `rules` |
+| Professor     | `teachers`    | `schoolYearId`, `subjectIds` habilitados, `classIds` habilitadas (`null` = todas), `maxWeeklyLessons`, `rules` |
 | Turma         | `classes`     | `schoolYearId`, `calendarId`, `requirements` (matéria, aulas/semana, professor opcional, `flexLessons`: aulas dentro do Flex), `rules` |
 | Grade semanal | `timetables`  | uma por turma e ano letivo, com `allocations` |
 | Slot          | `slot`        | `{ weekday, timeSlotId }`: dia da semana + horário |
