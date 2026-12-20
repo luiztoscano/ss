@@ -330,8 +330,16 @@
   .ev-problems { margin: 6px 0 0; padding-left: 18px; color: #9f1d1d; font-size: 12.5px; }
   .muted.small, .small { font-size: 12px; }
   .issue-item.pending { border-color: #f3dcb8; border-left-color: var(--warn); }
-  .day.has-event { position: relative; }
-  .day.has-event::after { content: ""; position: absolute; top: 3px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #8a5cc2; }
+  .day.school.event { background: #ebe2fa; color: #4b2d7f; }
+  .day.school.event:hover { background: #ddd0f5; }
+  .day.school.event i { color: #7a55b8; }
+  .break-item.ev { border-left-color: #b59ae3; }
+  .break-item.ev:hover, .break-item.ev.on { background: #f5f0fd; }
+  .break-item.ev .n { color: #6a45a8; }
+  .break-item.static { cursor: default; }
+  .break-item.static:hover { background: none; }
+  .side-sub { margin: 14px 0 6px; font: 600 12px var(--font-body); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+  .side-sub:first-child { margin-top: 0; }
   .day-lesson.cancelled .tag, .day-lesson.cancelled .who { text-decoration: line-through; opacity: .6; }
   .day-lesson .note { font-size: 12px; color: var(--muted); margin: 2px 0 0 2px; }
   .day-lesson .note.warn { color: var(--warn); }
@@ -368,11 +376,11 @@
   .side-inner { position: absolute; inset: 0; display: flex; flex-direction: column; }
   .side-tabs { display: flex; border-bottom: 1px solid var(--border); flex: none; }
   .side-tabs button:first-child { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
-  .side-tabs button { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; padding: 13px 8px 10px; cursor: pointer;
+  .side-tabs button { flex: 1 1 auto; background: none; border: 0; border-bottom: 3px solid transparent; padding: 13px 6px 10px; cursor: pointer;
     font: 400 14px var(--font-head); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .side-tabs button:hover { color: var(--text); }
   .side-tabs button.on { color: var(--text); border-bottom-color: var(--eleva-orange); }
-  .side-tabs .tab-count { display: inline-block; margin-left: 6px; min-width: 20px; padding: 1px 6px; border-radius: 10px; font: 600 11px var(--font-body);
+  .side-tabs .tab-count { display: inline-block; margin-left: 5px; min-width: 20px; padding: 1px 6px; border-radius: 10px; font: 600 11px var(--font-body);
     background: #e6f4ea; color: var(--ok); vertical-align: 1px; }
   .side-tabs .tab-count.neutral { background: #f1f1f7; color: var(--muted); }
   .side-tabs .tab-count.bad { background: #fde8e8; color: #a61e1e; }
@@ -4382,6 +4390,11 @@ const SAMPLE_DATA = {
       if (isFlex(a)) a.items.forEach(i => { weekly[i.subjectId] = (weekly[i.subjectId] || 0) + 1; });
     });
     const breaks = holidayGroups();
+    // Events of the class: on a date (highlighted in the months) and every week.
+    const onceEvents = eventsOf(sy).filter(ev => isOnceEv(ev) && ev.date && ev.classIds.includes(cls.id)).sort((a, b) => a.date.localeCompare(b.date));
+    const weeklyEvents = eventsOf(sy).filter(ev => !isOnceEv(ev) && ev.classIds.includes(cls.id));
+    const monthShort = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+    const shortDate = iso => `${Number(iso.slice(8))} ${monthShort(iso)}`;
     const offDays = breaks.reduce((n, g) => n + g.workdays, 0);
 
     const kpi = (v, l, title) => h('span', { class: 'kpi', title }, h('b', null, v), l);
@@ -4400,6 +4413,7 @@ const SAMPLE_DATA = {
       h('div', { class: 'legend' },
         h('span', { style: { '--c': '#fff0dc' } }, 'dia letivo (nº de aulas)'),
         h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
+        h('span', { style: { '--c': '#ebe2fa' } }, 'evento'),
         h('span', { style: { '--c': '#fff' } }, 'sem aula')),
       h('div', { class: 'months-scroll', 'data-scroll-key': 'annual-months' },
         h('div', { class: 'months' }, [...months.entries()].map(([ym, days]) => monthCard(ym, days)))));
@@ -4412,6 +4426,7 @@ const SAMPLE_DATA = {
         h('tbody', null, subjectIds.map(sid => h('tr', null,
           h('td', null, subjectTag(sid)), h('td', { class: 'num' }, weekly[sid]), h('td', { class: 'num' }, h('strong', null, exp.totals[sid] || 0)))))) },
       { key: 'breaks', label: h('span', null, 'Feriados', h('span', { class: 'tab-count neutral' }, breaks.length)), render: breaksList },
+      { key: 'events', label: h('span', null, 'Eventos', h('span', { class: 'tab-count neutral' }, onceEvents.length + weeklyEvents.length)), render: eventsList },
     ], 'annualTab');
 
     return h('section', null, toolbar, h('div', { class: 'annual' }, monthsCard, side));
@@ -4443,7 +4458,7 @@ const SAMPLE_DATA = {
       const kind = d.isSchoolDay ? 'school' : d.holiday && clsCal.weekdays.includes(d.weekday) ? 'holiday' : 'off';
       const live = d.lessons.filter(l => !l.cancelledBy).length;
       const once = (d.events || []).filter(e => e.date);
-      return h('div', { class: `day ${kind}${d.date === ui.annualDate ? ' sel' : ''}${once.length ? ' has-event' : ''}`,
+      return h('div', { class: `day ${kind}${d.date === ui.annualDate ? ' sel' : ''}${once.length ? ' event' : ''}`,
         title: [d.holiday, d.isSchoolDay ? `${live} aulas` : '', ...once.map(e => e.name)].filter(Boolean).join(' · '),
         onclick: () => select(d.date) }, h('b', null, n), d.isSchoolDay ? h('i', null, live) : null);
     }
@@ -4487,11 +4502,30 @@ const SAMPLE_DATA = {
       });
       return groups.filter(g => g.workdays);
     }
+    function eventsList() {
+      if (!onceEvents.length && !weeklyEvents.length) return h('p', { class: 'muted' }, 'Nenhum evento com esta turma.');
+      const timeOf = (ev, p) => { const tm = p && E.eventTimes(sy, ev, p.timeSlotId); return tm ? `${tm.start}–${tm.end}` : 'sem horário'; };
+      return h('div', { class: 'break-list' },
+        onceEvents.length ? h('div', { class: 'side-sub' }, 'Em datas') : null,
+        onceEvents.map(ev => {
+          const day = exp.days.find(x => x.date === ev.date);
+          const replaced = day ? day.lessons.filter(l => l.cancelledBy === ev.name).length : 0;
+          return h('button', { class: 'break-item ev' + (ui.annualDate === ev.date ? ' on' : ''),
+            onclick: () => { ui.annualDate = ev.date; ui.revealMonth = ev.date.slice(0, 7); render(); } },
+            h('span', { class: 'when' }, `${shortDate(ev.date)} · ${timeOf(ev, ev.placements[0])}`),
+            h('span', { class: 'what' }, ev.name),
+            h('span', { class: 'n' }, replaced ? `substitui ${plural(replaced, 'aula', 'aulas')}` : ''));
+        }),
+        weeklyEvents.length ? h('div', { class: 'side-sub' }, 'Toda semana') : null,
+        weeklyEvents.map(ev => h('button', { class: 'break-item ev', title: 'Editar o evento', onclick: () => editEvent(ev) },
+          h('span', { class: 'when' }, ev.placements.length ? ev.placements.map(p => `${E.weekdayShort(p.weekday)} ${timeOf(ev, p)}`).join(' · ') : 'sem horário'),
+          h('span', { class: 'what' }, ev.name),
+          h('span', { class: 'n' }, ''))));
+    }
     function breaksList() {
       if (!breaks.length) return h('p', { class: 'muted' }, 'Nenhum feriado ou recesso em dia de aula.');
-      const month = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
       const day = iso => Number(iso.slice(8));
-      const fmt = iso => `${day(iso)} ${month(iso)}`;
+      const fmt = shortDate;
       const range = g => g.from === g.to ? fmt(g.from) : g.from.slice(0, 7) === g.to.slice(0, 7) ? `${day(g.from)}–${fmt(g.to)}` : `${fmt(g.from)} – ${fmt(g.to)}`;
       return h('div', { class: 'break-list' }, breaks.map(g => h('button', {
         class: 'break-item' + (ui.annualDate >= g.from && ui.annualDate <= g.to ? ' on' : ''),
