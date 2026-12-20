@@ -297,6 +297,8 @@
   td.drop-bad > .lesson { box-shadow: 0 0 0 2px #f0b4b4; opacity: .75; }
   td.drop-over > * { box-shadow: 0 0 0 3px var(--eleva-orange) !important; opacity: 1 !important; }
   .dnd-bar { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 5px 12px; margin-bottom: 4px; border-radius: 10px; background: #fbfbfe; border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+  .dnd-bar .dnd-msg { flex: 1; }
+  .grid-stamp { margin-left: auto; padding-left: 12px; border-left: 1px solid var(--border); color: var(--muted); white-space: nowrap; font-size: 12px; }
   .dnd-bar.ok { background: #e9f6ec; border-color: #bfe3c8; color: #1f6a31; }
   .dnd-bar.bad { background: #fdecec; border-color: #f3c3c3; color: #9f1d1d; }
   .dnd-bar.info { background: var(--primary-soft); border-color: var(--eleva-cream); color: #7a4510; }
@@ -2953,7 +2955,7 @@ const SAMPLE_DATA = {
         h('label', { class: 'check', title: 'Ao gerar de novo, as aulas fixadas permanecem onde estão' }, h('input', { type: 'checkbox', checked: ui.keepLocked, onchange: e => { ui.keepLocked = e.target.checked; } }), 'Manter fixadas'),
         btn('⚙ Gerar todas', () => runGenerate(null), 'primary', 'Gerar a grade de todas as turmas do ano letivo'),
         ui.calView === 'class' && ui.classId ? btn('Gerar esta turma', () => runGenerate([ui.classId])) : null,
-        btn(`↶ Desfazer${undoStack.length ? ` (${undoStack.length})` : ''}`, undo, '', undoStack.length ? `Desfazer: ${undoStack[undoStack.length - 1].label} (Ctrl/Cmd+Z)` : 'Nada para desfazer')),
+        btn(`Desfazer${undoStack.length ? ` (${undoStack.length})` : ''}`, undo, '', undoStack.length ? `Desfazer: ${undoStack[undoStack.length - 1].label} (Ctrl/Cmd+Z)` : 'Nada para desfazer')),
       ui.report ? reportPanel(ui.report) : null,
       ui.calView === 'class' ? classTimetable(sy, ui.classId, validation, issueIds)
         : ui.calView === 'teacher' ? teacherTimetable(sy, ui.teacherId, issueIds)
@@ -3090,12 +3092,13 @@ const SAMPLE_DATA = {
       if (!here.length) return h('div', { class: 'free-cell', onclick: () => openAllocationEditor(sy, cls.id, w, t.id), title: 'Adicionar aula' }, '+');
       return here.length === 1 ? box(here[0]) : h('div', { class: 'lesson-stack' }, here.map(box));
     });
-    const bar = h('div', { class: 'dnd-bar' }, dndIdle());
+    const stamp = cal && cal.generatedAt
+      ? `Gerado em ${new Date(cal.generatedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : cal ? 'Editado manualmente' : 'Ainda não gerado';
+    const bar = h('div', { class: 'dnd-bar' }, h('span', { class: 'dnd-msg' }, dndIdle()), h('span', { class: 'grid-stamp' }, stamp));
     grid.prepend(bar);
     if (allocs.length) enableDragAndDrop(grid, bar, sy, cls);
     const summary = () => h('div', null,
-        cal && cal.generatedAt ? h('small', null, `Gerado em ${new Date(cal.generatedAt).toLocaleString('pt-BR')}`) : h('small', null, cal ? 'Editado manualmente' : 'Ainda não gerado'),
-        h('table', { class: 'plain', style: { marginTop: '8px' } },
+        h('table', { class: 'plain' },
           h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Prof.'), h('th', null, 'Aulas'), hasFlexCol ? h('th', { title: 'Aulas dentro do Flex' }, 'Flex') : null)),
           h('tbody', null, coverage.map(c => h('tr', null,
             h('td', null, subjectTag(c.subjectId)),
@@ -3174,7 +3177,7 @@ const SAMPLE_DATA = {
   }
 
   // ------------------------------------------------------------ drag and drop of lessons
-  const dndIdle = () => 'Arraste uma aula para um horário livre para movê-la, ou sobre outra aula para trocá-las. Aulas movidas ficam fixadas.';
+  const dndIdle = () => 'Arraste uma aula para um horário livre ou sobre outra para trocá-las. Aulas movidas ficam fixadas.';
   function enableDragAndDrop(grid, bar, sy, cls) {
     const table = grid.querySelector('table');
     const ts = timeSlotMap(sy);
@@ -3182,7 +3185,7 @@ const SAMPLE_DATA = {
     let drag = null; // { id, alloc, results: Map(key -> evaluateMove result) }
     const cells = () => [...table.querySelectorAll('td[data-wd]')];
     const keyOf = td => `${td.dataset.wd}|${td.dataset.ts}`;
-    const setBar = (cls_, text) => { bar.className = 'dnd-bar' + (cls_ ? ' ' + cls_ : ''); bar.textContent = text; };
+    const setBar = (cls_, text) => { bar.className = 'dnd-bar' + (cls_ ? ' ' + cls_ : ''); bar.querySelector('.dnd-msg').textContent = text; };
     const describe = (td, r) => {
       const where = slotLabel(td.dataset.wd, td.dataset.ts);
       const what = drag.subject;
