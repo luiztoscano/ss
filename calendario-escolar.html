@@ -462,6 +462,24 @@
   .drop-hint { position: fixed; inset: 0; border: 4px dashed var(--eleva-orange); background: rgba(246,147,36,.08); display: none; align-items: center; justify-content: center; font: 400 24px var(--font-head); color: var(--eleva-orange-dark); z-index: 150; pointer-events: none; }
   .drop-hint.on { display: flex; }
   @media (max-width: 900px) { .annual { grid-template-columns: 1fr; height: auto; } .months-scroll { overflow: visible; } .two-col { grid-template-columns: 1fr; } .side-card { min-height: 0; } .side-inner { position: static; } .cal-toolbar { position: static; } .stats { grid-template-columns: 1fr 1fr; } .action-options { grid-template-columns: 1fr; } .grid3, .grid2 { grid-template-columns: 1fr; } nav.tabs { justify-content: flex-start; } }
+  .print-title { display: none; }
+  @media print {
+    body.print-grid { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body.print-grid main.container { max-width: none; padding: 0; }
+    body.print-grid main section > :not(.two-col), body.print-grid .two-col.cal > :not(.tt-wrap), body.print-grid .dnd-bar,
+    body.print-grid #modals, body.print-grid #toasts { display: none !important; }
+    body.print-grid .two-col.cal { display: block; }
+    body.print-grid .tt-wrap { border: 0; box-shadow: none; padding: 0; overflow: visible; }
+    body.print-grid .print-title { display: block; font: 400 15px var(--font-head); margin: 0 0 2mm 4px; height: 6mm; }
+    /* A4 landscape minus margins (194mm), the title and the header row: lesson rows share the rest. */
+    body.print-grid table.timetable { min-width: 0; page-break-inside: avoid; }
+    body.print-grid table.timetable thead th { height: 6mm; padding: 0 4px; }
+    body.print-grid table.timetable tr.reserved-row td { height: 6mm; }
+    body.print-grid table.timetable tbody tr:not(.reserved-row) td { height: calc((194mm - 8mm - 8mm - var(--reserved) * 7mm) / var(--rows) - 4px); }
+    body.print-grid .lesson { font-size: 11px; padding: 3px 7px; overflow: hidden; }
+    body.print-grid .lesson span { font-size: 10px; }
+    body.print-grid .free-cell { border-color: #ececf2; color: transparent; }
+  }
   @media print { header.top, footer.foot, .toolbar, .btn, .menu-wrap, .annual .side-card, #toasts { display: none !important; } body { background: #fff; }
     .annual { display: block; height: auto; } .months-scroll { overflow: visible; } }
 </style>
@@ -3553,6 +3571,7 @@ const SAMPLE_DATA = {
     const validation = E.validateCalendars(data, sy.id);
     const issueIds = new Set(validation.issues.map(i => i.allocationId || i.eventId));
     yearIssues = validation.issues;
+    gridTitle = gridSubject(sy).title;
 
     return h('section', null,
       h('div', { class: 'cal-toolbar card' },
@@ -3597,6 +3616,65 @@ const SAMPLE_DATA = {
   document.addEventListener('click', () => { if (openMenuKey) { openMenuKey = null; render(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && openMenuKey) { openMenuKey = null; render(); } });
 
+  // What the weekly grid shows: the class, teacher, subject or room in view.
+  function gridSubject(sy) {
+    const kinds = {
+      class: ['Turma', data.classes, ui.classId], teacher: ['Professor(a)', data.teachers, ui.teacherId],
+      subject: ['Matéria', data.subjects, ui.subjectId], room: ['Espaço', data.rooms, ui.roomId],
+    };
+    const [kind, list, id] = kinds[ui.calView] || kinds.class;
+    const name = nameOf(list, id);
+    return { kind, name, id, label: name, title: `${name} · ${sy.name}` };
+  }
+  // Lessons (and weekly events) of the grid in view, one row per lesson, with names.
+  function exportWeekly(sy) {
+    const g = gridSubject(sy);
+    const ts = timeSlotMap(sy);
+    const row = (a, classId) => {
+      const t = ts.get(a.slot.timeSlotId) || {};
+      const room = roomOfSubject(a.subjectId);
+      return {
+        weekday: Number(a.slot.weekday), weekdayName: E.weekdayName(a.slot.weekday), start: t.start, end: t.end,
+        classId, class: nameOf(data.classes, classId), subjectId: a.subjectId, subject: nameOf(data.subjects, a.subjectId),
+        teacherId: a.teacherId || null, teacher: a.teacherId ? nameOf(data.teachers, a.teacherId) : null,
+        room: room ? room.name : null, locked: !!a.locked, ...(a.viaFlex ? { viaFlex: true } : {}),
+        ...(isFlex(a) && a.items ? { items: a.items.map(i => ({ subjectId: i.subjectId, subject: nameOf(data.subjects, i.subjectId), teacherId: i.teacherId, teacher: i.teacherId ? nameOf(data.teachers, i.teacherId) : null })) } : {}),
+      };
+    };
+    let lessons, eventTest;
+    if (ui.calView === 'teacher') { lessons = lessonsOf(sy, a => a.teacherId === g.id).map(a => row(a, a.classId)); eventTest = ev => ev.teacherIds.includes(g.id); }
+    else if (ui.calView === 'subject') {
+      lessons = g.id === E.FLEX_ID
+        ? data.timetables.filter(c => c.schoolYearId === sy.id).flatMap(c => c.allocations.filter(isFlex).map(a => row(a, c.classId)))
+        : lessonsOf(sy, a => a.subjectId === g.id).map(a => row(a, a.classId));
+      eventTest = () => false;
+    } else if (ui.calView === 'room') {
+      const ids = new Set(subjectsOf(sy).filter(x => x.roomId === g.id).map(x => x.id));
+      lessons = lessonsOf(sy, a => ids.has(a.subjectId)).map(a => row(a, a.classId)); eventTest = ev => ev.roomId === g.id;
+    } else {
+      const tt = calendarOf(sy.id, g.id);
+      lessons = (tt ? tt.allocations : []).map(a => row(a, g.id)); eventTest = ev => ev.classIds.includes(g.id);
+    }
+    const events = weeklyOccurrences(sy, eventTest).map(o => ({ weekday: o.weekday, weekdayName: E.weekdayName(o.weekday), start: o.start, end: o.end, eventId: o.ev.id, event: o.ev.name }));
+    const byTime = (a, b) => a.weekday - b.weekday || E.toMinutes(a.start) - E.toMinutes(b.start);
+    download(`grade-${slug(g.name)}-${slug(sy.name)}.json`, {
+      exportedAt: new Date().toISOString(),
+      schoolYear: { id: sy.id, name: sy.name }, view: ui.calView, [ui.calView]: { id: g.id, name: g.name },
+      lessons: lessons.sort(byTime), events: events.sort(byTime),
+    });
+  }
+  // Prints only the grid, filling one landscape page (the page size is set just for this print).
+  function printGrid() {
+    const style = h('style', { id: 'print-page' });
+    style.textContent = '@page { size: A4 landscape; margin: 8mm; }';
+    document.head.append(style);
+    document.body.classList.add('print-grid');
+    const done = () => { style.remove(); document.body.classList.remove('print-grid'); };
+    window.addEventListener('afterprint', done, { once: true });
+    window.print();
+  }
+  let gridTitle = '';
+
   function gridActions(sy, classes) {
     const cls = ui.calView === 'class' ? find(classes, ui.classId) : null;
     const cal = cls ? calendarOf(sy.id, cls.id) : null;
@@ -3614,6 +3692,10 @@ const SAMPLE_DATA = {
         { label: 'Limpar grade', hint: `Remove as ${lessons} aulas de ${cls.name}`, danger: true, disabled: !lessons,
           onClick: () => { if (confirm(`Remover todas as aulas de ${cls.name}?`)) { pushUndo('limpar grade'); data.timetables = data.timetables.filter(c => c !== cal); commit('Grade removida'); } } },
       ]) : null,
+      menuButton('grid-export', 'Exportar', [
+        { label: 'Esta grade (JSON)', hint: gridSubject(sy).label, onClick: () => exportWeekly(sy) },
+        { label: 'Imprimir', hint: 'Só a grade, em paisagem', onClick: printGrid },
+      ]),
       menuButton('generate', 'Gerar', [
         cls ? { label: 'Gerar esta turma', hint: cls.name, onClick: () => runGenerate([cls.id]) } : null,
         { label: 'Gerar todas as turmas', hint: plural(classes.length, 'turma', 'turmas'), disabled: !classes.length, onClick: () => runGenerate(null) },
@@ -3762,7 +3844,9 @@ const SAMPLE_DATA = {
   function timetable(cal, cellFn) {
     const ts = E.sortTimeSlots(cal.timeSlots);
     const wds = [...cal.weekdays].sort((a, b) => a - b);
-    return h('div', { class: 'tt-wrap card' }, h('table', { class: 'timetable' },
+    const rows = ts.filter(t => !t.reserved).length, reserved = ts.length - rows;
+    return h('div', { class: 'tt-wrap card' }, h('div', { class: 'print-title' }, gridTitle),
+      h('table', { class: 'timetable', style: { '--rows': rows, '--reserved': reserved } },
       h('thead', null, h('tr', null, h('th', { class: 'time' }, ''), wds.map(w => h('th', null, E.weekdayName(w))))),
       h('tbody', null, ts.map(t => t.reserved
         ? h('tr', { class: 'reserved-row' }, h('th', { class: 'time' }, `${t.start}–${t.end}`),
