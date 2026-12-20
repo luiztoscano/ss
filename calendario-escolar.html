@@ -595,6 +595,28 @@
   .settings-grid .form-panel { margin-top: 0; }
   .settings-body > .form-panel { margin-top: 0; display: flex; flex-direction: column; }
   .settings-io { display: flex; flex-direction: column; gap: 12px; }
+  .params { max-width: 420px; }
+  /* Reports: list on the left; on the right, the filters bar (not printed) and the report, which scrolls. */
+  .report-body { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+  .report-tools { flex: none; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .report-filter { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .report-scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; }
+  .report-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 14px; }
+  .report-head h2 { margin: 0 0 2px; font: 400 24px var(--font-head); } .report-head p { margin: 0; }
+  .report-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .report-meta strong { color: var(--text); font-size: 14px; }
+  .report-kpis { margin-bottom: 16px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  table.report-table { box-shadow: none; border: 1px solid var(--border); }
+  table.report-table td, table.report-table th { padding: 8px 10px; }
+  table.report-table td.num, table.report-table th.num { text-align: right; white-space: nowrap; }
+  table.report-table td.report-group { vertical-align: top; background: #fcfcff; border-right: 1px solid var(--border); }
+  table.report-table tr.report-total td { background: #f7f6fc; font-weight: 600; }
+  .report-pick { position: relative; font-size: 13px; }
+  .report-pick summary { cursor: pointer; padding: 6px 12px; border: 1.5px solid var(--border); border-radius: 8px; list-style: none; }
+  .report-pick-list { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 220px; max-height: 320px; overflow: auto; background: #fff;
+    border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(20,18,40,.16); padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .report-grids .report-page + .report-page { margin-top: 18px; }
+  .report-grids .lesson { cursor: default; } .with-unit { display: inline-flex; align-items: center; gap: 8px; }
   .settings-io .alert { margin: 0; }
   .settings-io > .settings-grid { flex: 1; min-height: 0; }
   .io-mode { gap: 18px; }
@@ -645,6 +667,25 @@
     body.print-grid .lesson { font-size: 11px; padding: 3px 7px; overflow: hidden; }
     body.print-grid .lesson span { font-size: 10px; }
     body.print-grid .free-cell { border-color: #ececf2; color: transparent; }
+  }
+  @media print {
+    body.print-report { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body.print-report main.container { max-width: none; padding: 0; }
+    body.print-report .report-nav, body.print-report .report-tools, body.print-report #modals, body.print-report #toasts { display: none !important; }
+    body.print-report .reports { display: block; height: auto; min-height: 0; }
+    body.print-report .report-body { border: 0; box-shadow: none; overflow: visible; }
+    body.print-report .report-scroll { overflow: visible; padding: 0; }
+    body.print-report table.report-table tr { break-inside: avoid; }
+    body.print-report .report-page { break-after: page; } body.print-report .report-page:last-child { break-after: auto; }
+    body.print-report .report-grids .report-page + .report-page { margin-top: 0; }
+    body.print-report .report-grids .tt-wrap { border: 0; box-shadow: none; padding: 0; overflow: visible; }
+    body.print-report .report-grids .grid-head { background: none; border: 0; padding: 0 4px; margin: 0 0 2mm; min-height: 0; height: 6mm; }
+    body.print-report .report-grids table.timetable { min-width: 0; break-inside: avoid; }
+    body.print-report .report-grids table.timetable thead th { height: 6mm; padding: 0 4px; }
+    body.print-report .report-grids table.timetable tr.reserved-row td { height: 6mm; }
+    body.print-report .report-grids table.timetable tbody tr:not(.reserved-row) td { height: calc((194mm - 8mm - 8mm - var(--reserved) * 7mm) / var(--rows) - 4px); }
+    body.print-report .report-grids .lesson { font-size: 11px; padding: 3px 7px; overflow: hidden; }
+    body.print-report .report-grids .free-cell { border-color: #ececf2; }
   }
   @media print { header.top, footer.foot, .toolbar, .btn, .menu-wrap, .annual .side-card, #toasts { display: none !important; } body { background: #fff; }
     .annual { display: block; height: auto; } .months-scroll { overflow: visible; } }
@@ -740,8 +781,17 @@ const Engine = (() => {
     return g ? g.id : null;
   }
 
+  // Parameters of the school (Configurações › Parâmetros). lessonMinutes: length of a lesson (hora-aula), used by the
+  // reports to turn lessons into hours.
+  const DEFAULT_SETTINGS = { lessonMinutes: 50 };
+  function normalizeSettings(raw) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const n = Math.round(Number(r.lessonMinutes));
+    return { lessonMinutes: n >= 1 && n <= 240 ? n : DEFAULT_SETTINGS.lessonMinutes };
+  }
+
   function emptyData() {
-    return { schemaVersion: SCHEMA_VERSION, grades: DEFAULT_GRADES.map(g => ({ ...g })), schoolYears: [], rooms: [], subjects: [], teachers: [], classes: [], timetables: [], events: [] };
+    return { schemaVersion: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS }, grades: DEFAULT_GRADES.map(g => ({ ...g })), schoolYears: [], rooms: [], subjects: [], teachers: [], classes: [], timetables: [], events: [] };
   }
 
   function indexData(data) {
@@ -2081,6 +2131,7 @@ const Engine = (() => {
       : list('grades').map(g => ({ id: String(g.id || uid('grade')), name: String(g.name || 'Série') }));
     const data = {
       schemaVersion: SCHEMA_VERSION,
+      settings: normalizeSettings(raw.settings),
       grades,
       // Schema 1 kept weekdays, timeSlots and holidays on the school year: they become its single calendar.
       schoolYears: list('schoolYears').map(s => {
@@ -2430,7 +2481,7 @@ const Engine = (() => {
   function sliceSchoolYear(data, schoolYearId) {
     const of = k => (data[k] || []).filter(x => x.schoolYearId === schoolYearId);
     return {
-      schemaVersion: SCHEMA_VERSION, grades: data.grades || [], schoolYears: (data.schoolYears || []).filter(x => x.id === schoolYearId),
+      schemaVersion: SCHEMA_VERSION, settings: normalizeSettings(data.settings), grades: data.grades || [], schoolYears: (data.schoolYears || []).filter(x => x.id === schoolYearId),
       rooms: of('rooms'), subjects: of('subjects'), teachers: of('teachers'), classes: of('classes'), timetables: of('timetables'), events: of('events'),
     };
   }
@@ -2438,6 +2489,7 @@ const Engine = (() => {
   // Upserts every entity of `incoming` (by id) into a copy of `base`.
   function mergeData(base, incoming) {
     const out = JSON.parse(JSON.stringify(base));
+    if (incoming.settings) out.settings = normalizeSettings({ ...out.settings, ...incoming.settings });
     for (const k of ['grades', 'schoolYears', 'rooms', 'subjects', 'teachers', 'classes', 'timetables', 'events']) {
       const map = new Map((out[k] || []).map(x => [x.id, x]));
       for (const item of incoming[k] || []) map.set(item.id, item);
@@ -2447,7 +2499,7 @@ const Engine = (() => {
   }
 
   return {
-    SCHEMA_VERSION, DEFAULT_GRADES, WEEKDAYS, ACTIONS, CONDITION_FIELDS, isGroupSubject, isGroupAlloc, groupAccepts, teachesClass, allocationLessons, evaluateFlex,
+    SCHEMA_VERSION, DEFAULT_GRADES, DEFAULT_SETTINGS, WEEKDAYS, ACTIONS, CONDITION_FIELDS, isGroupSubject, isGroupAlloc, groupAccepts, teachesClass, allocationLessons, evaluateFlex,
     weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, lessonSlots, slotKey,
     emptyData, indexData, matchCondition, ruleMatches, ruleAllows, createState, buildState, evaluate, evaluateMove,
     generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, weekdayOfDate, normalizeData, normalizeRules, mergeData,
@@ -2667,7 +2719,7 @@ const SAMPLE_DATA = {
   let data = loadData();
   const ui = {
     tab: 'schoolYears', schoolYearId: null, calView: 'class', classId: null, teacherId: null,
-    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualDate: null, annualTab: 'day', annualFilter: 'all', annualFilterIds: {}, listFilters: {}, revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
+    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualDate: null, annualTab: 'day', annualFilter: 'all', annualFilterIds: {}, listFilters: {}, revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'params', reportTab: 'matrix', reportFilters: {}, reportGridKind: 'class', reportGridIds: {},
   };
   const modals = [];
 
@@ -3023,11 +3075,11 @@ const SAMPLE_DATA = {
   // ------------------------------------------------------------ layout
   const TABS = [
     ['schoolYears', 'Anos letivos'], ['rooms', 'Espaços'], ['subjects', 'Matérias'], ['classes', 'Turmas'], ['teachers', 'Professores'], ['events', 'Eventos'],
-    ['calendars', 'Grade'], ['annual', 'Calendário'], ['settings', 'Configurações'],
+    ['calendars', 'Grade'], ['annual', 'Calendário'], ['reports', 'Relatórios'], ['settings', 'Configurações'],
   ];
   const VIEWS = {
     schoolYears: viewSchoolYears, subjects: viewSubjects, teachers: viewTeachers, classes: viewClasses, events: viewEvents, rooms: viewRooms,
-    calendars: viewCalendars, annual: viewAnnual, settings: viewSettings,
+    calendars: viewCalendars, annual: viewAnnual, reports: viewReports, settings: viewSettings,
   };
 
   function render() {
@@ -5486,14 +5538,264 @@ const SAMPLE_DATA = {
     reader.readAsText(file);
   }
 
-  const SETTINGS = [['export', 'Exportar'], ['import', 'Importar'], ['prompts', 'Prompts'], ['maintenance', 'Manutenção'], ['model', 'Modelo de dados']];
+  // ============================================================ REPORTS
+  // Each report has a title, filters (in a bar that is not printed) and its content; "Imprimir" prints the content
+  // alone (A4; landscape for the grids), which also makes a PDF. Hours use Configurações › Parâmetros › Duração da aula.
+  const REPORTS = [
+    ['matrix', 'Cumprimento da matriz', 'Aulas previstas, alocadas e no ano, por turma e matéria.'],
+    ['teachers', 'Carga docente', 'Aulas por semana e no ano de cada professor(a), com ocupação, dias e janelas.'],
+    ['rooms', 'Ocupação dos espaços', 'Uso semanal e no ano de cada espaço.'],
+    ['grids', 'Grades para impressão', 'Grades semanais de várias turmas ou professores, uma por página.'],
+  ];
+  const lessonMinutes = () => (data.settings && data.settings.lessonMinutes) || 50;
+  // Lessons → hours of the parameter ("12h30").
+  const fmtHours = n => { const m = n * lessonMinutes(), hh = Math.floor(m / 60), mm = m % 60; return mm ? `${hh}h${String(mm).padStart(2, '0')}` : `${hh}h`; };
+  const fmtNum = n => n.toLocaleString('pt-BR');
+  const gradeOrder = c => { const i = (data.grades || []).findIndex(g => g.id === c.gradeId); return i < 0 ? 1e9 : i; };
+  const byGradeName = (a, b) => (gradeOrder(a) - gradeOrder(b)) || byName(a, b);
+  // The school year projected day by day, per class (holidays, recesses and dated events taken off).
+  function yearProjection(sy) {
+    const out = new Map();
+    for (const c of classesOf(sy)) {
+      const tt = calendarOf(sy.id, c.id) || { schoolYearId: sy.id, classId: c.id, allocations: [] };
+      out.set(c.id, E.expandCalendar(data, tt));
+    }
+    return out;
+  }
+  // Every lesson given in the year (group items one by one), with its class.
+  const yearLessons = proj => [...proj.entries()].flatMap(([classId, p]) => p.days.flatMap(d => d.lessons.filter(l => !l.cancelledBy)
+    .flatMap(l => E.allocationLessons(l).map(x => ({ ...x, classId, date: d.date, timeSlotId: l.slot.timeSlotId })))));
+  function reportFilter(key, def) {
+    const f = ui.reportFilters[ui.reportTab] || (ui.reportFilters[ui.reportTab] = {});
+    if (!(key in f)) f[key] = def;
+    return f;
+  }
+  const filterSelect = (label, key, options) => {
+    const f = reportFilter(key, '');
+    return h('label', { class: 'report-filter' }, label, selectEl([{ value: '', label: 'Todas' }, ...options], f[key], v => { f[key] = v; render(); }));
+  };
+  const statusBadge = (have, want) => have === want ? h('span', { class: 'badge ok' }, 'completa')
+    : have < want ? h('span', { class: 'badge warn' }, `falta${want - have > 1 ? 'm' : ''} ${want - have}`)
+      : h('span', { class: 'badge warn' }, `${have - want} a mais`);
+  const reportKpis = list => h('div', { class: 'sy-stats report-kpis' }, list.map(([v, l]) => h('div', { class: 'sy-stat' }, h('strong', null, v), h('span', null, l))));
+
+  function viewReports() {
+    const sy = currentSchoolYear();
+    if (!sy) return needYear('Relatórios');
+    const cur = REPORTS.find(r => r[0] === ui.reportTab) || REPORTS[0];
+    ui.reportTab = cur[0];
+    const built = { matrix: reportMatrix, teachers: reportTeachers, rooms: reportRooms, grids: reportGrids }[cur[0]](sy);
+    const stamp = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    return h('section', { class: 'settings reports' },
+      h('nav', { class: 'card settings-nav report-nav' }, REPORTS.map(([id, label]) =>
+        h('button', { class: ui.reportTab === id ? 'on' : '', onclick: () => { ui.reportTab = id; render(); } }, label))),
+      h('div', { class: 'card report-body' },
+        h('div', { class: 'report-tools' }, built.filters || null, h('span', { class: 'spacer' }),
+          btn('Imprimir', () => printReport(cur[0] === 'grids'), 'primary')),
+        h('div', { class: 'report-scroll', 'data-scroll-key': 'report-' + cur[0] },
+          h('div', { class: 'report-doc' + (cur[0] === 'grids' ? ' report-grids' : '') },
+            cur[0] === 'grids' ? null : h('div', { class: 'report-head' },
+              h('div', null, h('h2', null, cur[1]), h('p', { class: 'muted' }, cur[2])),
+              h('div', { class: 'report-meta' }, h('strong', null, sy.name), h('span', null, `Gerado em ${stamp}`),
+                h('span', null, `Aula de ${lessonMinutes()} min`))),
+            built.body))));
+  }
+  // Prints the report alone; grids on landscape pages, one per page.
+  function printReport(landscape) {
+    const style = h('style', { id: 'print-page' });
+    style.textContent = `@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${landscape ? 8 : 12}mm; }`;
+    document.head.append(style);
+    document.body.classList.add('print-report');
+    const done = () => { style.remove(); document.body.classList.remove('print-report'); };
+    window.addEventListener('afterprint', done, { once: true });
+    window.print();
+  }
+
+  // ------------------------------------------------------------ 1. Cumprimento da matriz
+  function reportMatrix(sy) {
+    const f = reportFilter('grade', ''); reportFilter('classId', ''); reportFilter('pending', false);
+    const all = classesOf(sy).sort(byGradeName);
+    const classes = all.filter(c => (!f.grade || c.gradeId === f.grade) && (!f.classId || c.id === f.classId));
+    const coverage = E.validateCalendars(data, sy.id).coverage;
+    const proj = yearProjection(sy);
+    const rows = classes.map(c => {
+      const p = proj.get(c.id) || { totals: {}, totalLessons: 0 };
+      const cov = coverage.filter(x => x.classId === c.id);
+      const items = cov.map(x => ({ subjectId: x.subjectId,
+        want: x.required + (x.flexRequired || 0), have: x.allocated + (x.flexAllocated || 0), year: p.totals[x.subjectId] || 0 }));
+      // Class totals count time slots: a group lesson counts once, not once per member subject.
+      const tot = { want: cov.reduce((n, x) => n + x.required, 0), have: cov.reduce((n, x) => n + x.allocated, 0), year: p.totalLessons };
+      return { c, tot, items: f.pending ? items.filter(x => x.want !== x.have) : items };
+    }).filter(r => r.items.length || !f.pending);
+    const pend = rows.reduce((n, r) => n + r.items.filter(x => x.want !== x.have).length, 0);
+    const yearAll = rows.reduce((n, r) => n + r.tot.year, 0);
+    const usedGrades = (data.grades || []).filter(g => all.some(c => c.gradeId === g.id));
+    return {
+      filters: [
+        filterSelect('Série', 'grade', usedGrades.map(g => ({ value: g.id, label: g.name }))),
+        filterSelect('Turma', 'classId', all.filter(c => !f.grade || c.gradeId === f.grade).map(c => ({ value: c.id, label: c.name }))),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.pending, onchange: e => { f.pending = e.target.checked; render(); } }), 'Só pendências')],
+      body: h('div', null,
+        reportKpis([[rows.length, rows.length === 1 ? 'turma' : 'turmas'], [pend, pend === 1 ? 'pendência' : 'pendências'],
+          [fmtNum(yearAll), 'aulas no ano'], [fmtHours(yearAll), 'horas no ano']]),
+        rows.length ? h('table', { class: 'data report-table' },
+          h('thead', null, h('tr', null, ['Turma', 'Série', 'Matéria', 'Previstas/sem.', 'Alocadas/sem.', 'Situação', 'Aulas no ano', 'Horas no ano'].map(t => h('th', null, t)))),
+          h('tbody', null, rows.flatMap(({ c, tot, items }) => [
+            ...items.map((x, i) => h('tr', null,
+              i === 0 ? h('td', { rowspan: items.length + 1, class: 'report-group' }, h('strong', null, c.name)) : null,
+              i === 0 ? h('td', { rowspan: items.length + 1, class: 'report-group' }, c.gradeId ? nameOf(data.grades, c.gradeId) : '—') : null,
+              h('td', null, subjectTag(x.subjectId)),
+              h('td', { class: 'num' }, x.want), h('td', { class: 'num' }, x.have), h('td', null, statusBadge(x.have, x.want)),
+              h('td', { class: 'num' }, fmtNum(x.year)), h('td', { class: 'num' }, fmtHours(x.year)))),
+            h('tr', { class: 'report-total' }, ...(items.length ? [] : [h('td', { class: 'report-group' }, h('strong', null, c.name)), h('td', { class: 'report-group' }, c.gradeId ? nameOf(data.grades, c.gradeId) : '—')]),
+              h('td', null, withHelp('Total', 'Conta horários da turma: uma aula de matéria agrupadora conta uma vez, não uma por matéria do grupo.')),
+              h('td', { class: 'num' }, tot.want), h('td', { class: 'num' }, tot.have), h('td', null, statusBadge(tot.have, tot.want)),
+              h('td', { class: 'num' }, fmtNum(tot.year)), h('td', { class: 'num' }, fmtHours(tot.year)))])))
+          : h('p', { class: 'muted' }, f.pending ? 'Nenhuma pendência.' : 'Nenhuma turma.')),
+    };
+  }
+
+  // ------------------------------------------------------------ 2. Carga docente
+  function reportTeachers(sy) {
+    const f = reportFilter('subject', '');
+    const loads = E.teacherLoads(data, sy.id);
+    const year = new Map();
+    yearLessons(yearProjection(sy)).forEach(l => { if (l.teacherId) year.set(l.teacherId, (year.get(l.teacherId) || 0) + 1); });
+    const list = teachersOf(sy).filter(t => !f.subject || t.subjectIds.includes(f.subject))
+      .map(t => ({ t, m: loads.get(t.id) || { total: 0, perClass: {}, days: 0, gaps: 0 }, year: year.get(t.id) || 0 }))
+      .sort((a, b) => b.m.total - a.m.total || byName(a.t, b.t));
+    const total = list.reduce((n, x) => n + x.m.total, 0), yearAll = list.reduce((n, x) => n + x.year, 0);
+    const pct = x => x.t.maxWeeklyLessons ? Math.round(100 * x.m.total / x.t.maxWeeklyLessons) : null;
+    return {
+      filters: [filterSelect('Matéria', 'subject', plainSubjectsOf(sy).map(x => ({ value: x.id, label: x.name })))],
+      body: h('div', null,
+        reportKpis([[list.length, list.length === 1 ? 'professor(a)' : 'professores'], [fmtNum(total), 'aulas por semana'],
+          [list.length ? (total / list.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : 0, 'aulas/semana por professor(a)'], [fmtHours(yearAll), 'horas no ano']]),
+        h('table', { class: 'data report-table' },
+          h('thead', null, h('tr', null, ['Professor(a)', 'Matérias', 'Turmas', 'Aulas/sem.', 'Carga máx.', 'Ocupação', 'Dias', 'Janelas', 'Aulas no ano', 'Horas no ano'].map(t => h('th', null, t)))),
+          h('tbody', null, list.map(x => h('tr', null,
+            h('td', null, h('strong', null, x.t.name)),
+            h('td', null, x.t.subjectIds.map(subjectTag)),
+            h('td', null, Object.keys(x.m.perClass).map(id => nameOf(data.classes, id)).sort().join(', ') || h('span', { class: 'muted' }, '—')),
+            h('td', { class: 'num' }, x.m.total), h('td', { class: 'num' }, x.t.maxWeeklyLessons || '—'),
+            h('td', { class: 'num' }, pct(x) == null ? '—' : h('span', { class: 'badge ' + (pct(x) > 100 ? 'warn' : pct(x) >= 90 ? '' : 'ok') }, `${pct(x)}%`)),
+            h('td', { class: 'num' }, x.m.days), h('td', { class: 'num' }, x.m.gaps),
+            h('td', { class: 'num' }, fmtNum(x.year)), h('td', { class: 'num' }, fmtHours(x.year)))),
+            h('tr', { class: 'report-total' }, h('td', null, 'Total'), h('td'), h('td'), h('td', { class: 'num' }, fmtNum(total)), h('td'), h('td'), h('td'), h('td'),
+              h('td', { class: 'num' }, fmtNum(yearAll)), h('td', { class: 'num' }, fmtHours(yearAll)))))),
+    };
+  }
+
+  // ------------------------------------------------------------ 3. Ocupação dos espaços
+  function reportRooms(sy) {
+    const grid = yearGrid(sy), capacity = weekCapacity(grid);
+    const yl = yearLessons(yearProjection(sy));
+    const roomOf = id => (find(data.subjects, id) || {}).roomId || null;
+    const list = roomsOf(sy).map(r => {
+      const ids = new Set(subjectsOf(sy).filter(x => x.roomId === r.id).map(x => x.id));
+      const lessons = lessonsOf(sy, a => ids.has(a.subjectId));
+      // A slot counts once even with two classes in the room at the same time (a conflict).
+      const slots = new Map();
+      lessons.forEach(a => { const t = timeSlotMap(sy).get(a.slot.timeSlotId); if (t) slots.set(`${a.slot.weekday}|${t.start}`, Number(a.slot.weekday)); });
+      const perDay = new Map();
+      [...slots.values()].forEach(w => perDay.set(w, (perDay.get(w) || 0) + 1));
+      const top = [...perDay.entries()].sort((a, b) => b[1] - a[1])[0];
+      const year = yl.filter(l => roomOf(l.subjectId) === r.id).length;
+      return { r, ids: [...ids], classes: [...new Set(lessons.map(a => a.classId))], used: slots.size, top, year };
+    });
+    const used = list.reduce((n, x) => n + x.used, 0), yearAll = list.reduce((n, x) => n + x.year, 0);
+    return {
+      filters: null,
+      body: h('div', null,
+        reportKpis([[list.length, list.length === 1 ? 'espaço' : 'espaços'], [capacity, 'horários por semana (cada)'],
+          [list.length && capacity ? `${Math.round(100 * used / (capacity * list.length))}%` : '—', 'ocupação média'], [fmtHours(yearAll), 'horas no ano']]),
+        list.length ? h('table', { class: 'data report-table' },
+          h('thead', null, h('tr', null, ['Espaço', 'Matérias', 'Turmas', 'Ocupados/sem.', 'Ocupação', 'Dia mais cheio', 'Aulas no ano', 'Horas no ano'].map(t => h('th', null, t)))),
+          h('tbody', null, list.map(x => h('tr', null,
+            h('td', null, h('strong', null, x.r.name)),
+            h('td', null, x.ids.length ? x.ids.map(subjectTag) : h('span', { class: 'muted' }, '—')),
+            h('td', null, x.classes.map(id => nameOf(data.classes, id)).sort().join(', ') || h('span', { class: 'muted' }, '—')),
+            h('td', { class: 'num' }, `${x.used} de ${capacity}`),
+            h('td', { class: 'num' }, capacity ? `${Math.round(100 * x.used / capacity)}%` : '—'),
+            h('td', null, x.top ? `${E.weekdayName(x.top[0])} (${x.top[1]})` : '—'),
+            h('td', { class: 'num' }, fmtNum(x.year)), h('td', { class: 'num' }, fmtHours(x.year)))))) : h('p', { class: 'muted' }, 'Nenhum espaço cadastrado.')),
+    };
+  }
+
+  // ------------------------------------------------------------ 4. Grades para impressão
+  // Read-only weekly grids of the chosen classes or teachers, one per page.
+  function reportGrids(sy) {
+    const kind = ui.reportGridKind === 'teacher' ? 'teacher' : 'class';
+    const items = kind === 'class' ? classesOf(sy).sort(byGradeName) : teachersOf(sy).sort(byName);
+    const chosen = ui.reportGridIds[kind] ? items.filter(x => ui.reportGridIds[kind].includes(x.id)) : items;
+    const setChosen = ids => { ui.reportGridIds[kind] = ids; render(); };
+    const page = x => {
+      gridTitle = `${x.name} · ${sy.name}`;
+      const g = kind === 'class' ? printClassGrid(sy, x) : printTeacherGrid(sy, x);
+      return h('div', { class: 'report-page' }, g);
+    };
+    return {
+      filters: [
+        h('div', { class: 'seg sm' }, [['class', 'Turmas'], ['teacher', 'Professores']].map(([k, label]) =>
+          h('button', { class: kind === k ? 'on' : '', onclick: () => { ui.reportGridKind = k; render(); } }, label))),
+        h('details', { class: 'report-pick' },
+          h('summary', null, `${chosen.length} de ${items.length} ${kind === 'class' ? 'turmas' : 'professores'}`),
+          h('div', { class: 'report-pick-list' },
+            h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => setChosen(null) }, 'Todos'),
+              h('button', { class: 'link-btn', onclick: () => setChosen([]) }, 'Nenhum')),
+            items.map(x => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: chosen.includes(x), onchange: e => {
+              const ids = chosen.map(y => y.id);
+              setChosen(e.target.checked ? [...ids, x.id] : ids.filter(id => id !== x.id));
+            } }), x.name))))],
+      body: chosen.length ? h('div', null, chosen.map(page)) : h('p', { class: 'muted' }, 'Nenhuma grade escolhida.'),
+    };
+  }
+  function printClassGrid(sy, c) {
+    const tt = calendarOf(sy.id, c.id);
+    const allocs = tt ? tt.allocations : [];
+    const evs = weeklyOccurrences(sy, ev => ev.classIds.includes(c.id));
+    const cal = calOfClass(sy, c.id);
+    return timetable(cal, (w, t) => {
+      const boxes = [...allocs.filter(a => Number(a.slot.weekday) === w && a.slot.timeSlotId === t.id)
+        .map(a => lessonBox(a, isFlex(a) ? flexLines(a) : withRoom(a.subjectId, a.teacherId ? nameOf(data.teachers, a.teacherId) : 'sem professor'), false, null)),
+        ...evs.filter(o => occursIn(o, w, t)).map(o => eventBox(o, 'Evento', false))];
+      return !boxes.length ? h('div', { class: 'free-cell' }) : boxes.length === 1 ? boxes[0] : h('div', { class: 'lesson-stack' }, boxes);
+    }, { pill: sy.calendars.length > 1 ? h('span', { class: 'badge soft cal-pill' }, cal.name) : null });
+  }
+  function printTeacherGrid(sy, t) {
+    const mine = lessonsOf(sy, a => a.teacherId === t.id);
+    const evs = weeklyOccurrences(sy, ev => ev.teacherIds.includes(t.id));
+    return timetable(yearGrid(sy), (w, row) => {
+      const boxes = [...mine.filter(a => inRow(a, w, row))
+        .map(a => lessonBox(a, withRoom(a.subjectId, nameOf(data.classes, a.classId) + (a.viaFlex ? ' · ' + nameOf(data.subjects, a.groupId) : '')), false, null)),
+        ...evs.filter(o => within(o, w, row)).map(o => eventBox(o, 'Evento', false))];
+      return !boxes.length ? h('div', { class: 'free-cell' }) : boxes.length === 1 ? boxes[0] : h('div', { class: 'lesson-stack' }, boxes);
+    });
+  }
+
+  const SETTINGS = [['params', 'Parâmetros'], ['export', 'Exportar'], ['import', 'Importar'], ['prompts', 'Prompts'], ['maintenance', 'Manutenção'], ['model', 'Modelo de dados']];
   function viewSettings() {
-    const cur = SETTINGS.some(([id]) => id === ui.settingsTab) ? ui.settingsTab : 'export';
-    const body = { export: settingsExport, import: settingsImport, prompts: settingsPrompts, maintenance: settingsMaintenance, model: settingsModel }[cur];
+    const cur = SETTINGS.some(([id]) => id === ui.settingsTab) ? ui.settingsTab : 'params';
+    const body = { params: settingsParams, export: settingsExport, import: settingsImport, prompts: settingsPrompts, maintenance: settingsMaintenance, model: settingsModel }[cur];
     return h('section', { class: 'settings' },
       h('nav', { class: 'card settings-nav' }, SETTINGS.map(([id, label]) =>
         h('button', { class: cur === id ? 'on' : '', onclick: () => { ui.settingsTab = id; render(); } }, label))),
       h('div', { class: 'card settings-body' }, body()));
+  }
+  // Parameters of the school, saved with the data (data.settings).
+  function settingsParams() {
+    const set = data.settings || (data.settings = { ...E.DEFAULT_SETTINGS });
+    return formPanel('Parâmetros', null,
+      h('div', { class: 'params' },
+        field(withHelp('Duração da aula', 'Minutos de uma hora-aula. Os relatórios usam este valor para converter aulas em horas.'),
+          h('span', { class: 'with-unit' },
+            h('input', { type: 'number', min: 1, max: 240, value: set.lessonMinutes, style: { width: '90px' },
+              onchange: e => {
+                const n = Math.round(Number(e.target.value));
+                if (!(n >= 1 && n <= 240)) { e.target.value = set.lessonMinutes; return toast('Informe de 1 a 240 minutos.', 'error'); }
+                set.lessonMinutes = n; commit('Parâmetros salvos');
+              } }),
+            h('span', { class: 'muted' }, 'minutos')))));
   }
   // Syntax highlighting for the JSON shown in Configurações (no library): keys, strings, numbers,
   // true/false/null, punctuation and // comments (used by the commented data model).
@@ -5661,7 +5963,7 @@ const SAMPLE_DATA = {
       '</modelo_de_dados>',
       '',
       '<regras_de_integridade>',
-      '1. Estrutura: mantenha "schemaVersion": 3 e as coleções de topo grades, schoolYears, rooms, subjects, teachers, classes, events e timetables.',
+      '1. Estrutura: mantenha "schemaVersion": 3, o objeto "settings" e as coleções de topo grades, schoolYears, rooms, subjects, teachers, classes, events e timetables.',
       '   Não crie campos que não estão no modelo e não remova campos existentes.',
       '2. Ids: strings únicas em todo o arquivo. Nunca altere um id existente. Ids novos seguem os prefixos do modelo (sy-, calendar-, ts-,',
       '   hol-, room-, subj-, t-, c-, ev-, tt-, alloc-, rule-, grade-) e não colidem com os existentes.',
@@ -5748,6 +6050,7 @@ const SAMPLE_DATA = {
 
   const MODEL_DOC = `{
   "schemaVersion": 3,
+  "settings": { "lessonMinutes": 50 },  // Parâmetros: duração da aula em minutos (1 a 240), usada nos relatórios
   "grades": [                            // Séries: valem para todos os anos letivos; a ordem da lista é a ordem das séries
     { "id": "grade-6", "name": "6º ano" }
   ],

@@ -29,8 +29,15 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 
    A aba **Professores**, ao lado da aba **Matérias** da turma, mostra a carga semanal de cada professor somando todas as turmas do ano letivo, inclusive as de outros segmentos. A barra separa esta turma das outras. Abaixo dela vêm: turmas, dias na escola, janelas (horários vagos entre aulas no mesmo dia) e aulas que ainda cabem. O filtro alterna entre *Desta turma*, *Habilitados* e *Todos*, e o painel se atualiza a cada mudança.
 5. Em **Calendário**, veja o ano letivo da escola dia a dia: a grade projetada sobre os dias letivos, descontados feriados e recessos. A tela cabe na janela: os indicadores ficam no painel acima dos meses, os meses rolam dentro do próprio painel e o painel lateral tem as abas Dia, Matérias, Feriados e Eventos. Dias com evento de data única ficam em lilás. As visões *Todos / Turma / Professor(a) / Matéria / Espaço / Eventos* funcionam como filtro: *Todos* mostra a escola inteira (todas as turmas); nas demais, escolha o item e ficam coloridos só os dias em que ele tem atividade (os outros ficam brancos). Feriados e recessos aparecem em todas as visões. Os indicadores, a aba Dia, as matérias e os eventos acompanham a visão; *Turma* mostra o calendário próprio da turma.
-6. Em **Configurações › Exportar**, escolha *Somente <ano>* ou *Todos os anos letivos* e baixe o arquivo, ou copie o JSON para a área de transferência. Em **Configurações › Importar**, escolha um arquivo ou cole o JSON.
-7. Em **Configurações › Prompts**, escreva o que quer mudar nos dados (ex.: "crie a turma 9A com as matérias da 8A") e use *Copiar prompt*. O prompt leva uma persona, o contexto, todos os dados, o modelo de dados, as regras de integridade, passos, formato da resposta e uma verificação final. Cole-o numa LLM e importe o JSON da resposta em **Configurações › Importar**, com *Substituir todos os dados*.
+6. Em **Relatórios**, escolha um relatório no menu lateral, filtre e use *Imprimir* (ou salve como PDF na janela de impressão):
+   - **Cumprimento da matriz**: por turma e matéria, aulas previstas e alocadas por semana, situação e aulas e horas no ano. Filtros por série, turma e *Só pendências*. O total da turma conta horários: uma aula de agrupadora conta uma vez.
+   - **Carga docente**: por professor(a), aulas por semana, carga máxima, ocupação, dias na escola, janelas e aulas e horas no ano. Filtro por matéria.
+   - **Ocupação dos espaços**: por espaço, horários ocupados na semana, ocupação, dia mais cheio e aulas e horas no ano.
+   - **Grades para impressão**: as grades semanais das turmas ou dos professores escolhidos, uma por página.
+
+   As horas usam a duração da aula definida em **Configurações › Parâmetros** (padrão 50 minutos). As aulas no ano vêm da projeção do calendário, sem feriados, recessos e aulas canceladas por eventos.
+7. Em **Configurações › Exportar**, escolha *Somente <ano>* ou *Todos os anos letivos* e baixe o arquivo, ou copie o JSON para a área de transferência. Em **Configurações › Importar**, escolha um arquivo ou cole o JSON.
+8. Em **Configurações › Prompts**, escreva o que quer mudar nos dados (ex.: "crie a turma 9A com as matérias da 8A") e use *Copiar prompt*. O prompt leva uma persona, o contexto, todos os dados, o modelo de dados, as regras de integridade, passos, formato da resposta e uma verificação final. Cole-o numa LLM e importe o JSON da resposta em **Configurações › Importar**, com *Substituir todos os dados*.
 
 Os dados ficam salvos no navegador (localStorage). Para levar a outro computador ou compartilhar, envie o HTML junto com o arquivo JSON exportado.
 
@@ -88,6 +95,7 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 
 | Entidade      | Coleção       | Descrição |
 |---------------|---------------|-----------|
+| Parâmetros    | `settings`    | `lessonMinutes`: duração da aula em minutos (1 a 240, padrão 50), usada nas horas dos relatórios |
 | Série         | `grades`      | `id`, `name`. Vale para todos os anos letivos; a ordem da lista é a ordem das séries. Sem tela de cadastro: edite no JSON. Arquivos sem `grades` começam com Infantil 1 a 5 e 1º a 12º ano |
 | Ano Letivo    | `schoolYears` | nome, período, `calendars` (um ou mais) |
 | Calendário    | `schoolYears[].calendars` | nome, dias letivos (`weekdays` 1–7), horários (`timeSlots`, com `reserved` e `label` opcionais), feriados (`holidays`) |

@@ -1,5 +1,8 @@
 {
   "schemaVersion": 3,
+  "settings": {
+    "lessonMinutes": 50
+  },
   "grades": [
     {
       "id": "grade-inf1",
