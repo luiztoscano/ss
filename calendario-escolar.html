@@ -221,6 +221,11 @@
   .chip:hover { border-color: var(--eleva-peach); }
   .chip.on { background: var(--eleva-orange); border-color: var(--eleva-orange); color: #fff; }
   .tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 10px; font-size: 12px; background: #f1f1f7; margin: 1px 3px 1px 0; }
+  /* Subject pills: the background tells the kind (normal, elective, grouping). */
+  .tag.kind-elective { background: #d2efdf; color: #17583f; }
+  .tag.kind-group { background: #ded6fa; color: #3f3291; }
+  .kind-legend { display: flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12px; }
+  .kind-legend .tag { margin: 0; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .badge { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f1f1f7; color: var(--muted); letter-spacing: .02em; }
   table.data td:first-child, table.data td.nw { white-space: nowrap; }
@@ -229,7 +234,7 @@
   .badge.limit { background: #f2ece0; color: var(--eleva-brown); }
   .badge.ok { background: #e7f5ea; color: var(--ok); }
   .group-badges { display: inline-flex; flex-wrap: wrap; gap: 3px; }
-  .group-members { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .group-members { display: flex; flex-wrap: wrap; gap: 4px; }
   .badge.warn { background: #fff1dc; color: var(--warn); }
 
   .overlay { position: fixed; inset: 0; background: rgba(23,24,26,.55); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; z-index: 50; overflow-y: auto; }
@@ -2645,7 +2650,8 @@ const SAMPLE_DATA = {
   }
   function subjectTag(id) {
     const s = find(data.subjects, id);
-    return h('span', { class: 'tag' }, h('span', { class: 'dot', style: { background: s ? s.color : '#999' } }), s ? s.name : id);
+    const kind = !s ? '' : E.isGroupSubject(s) ? ' kind-group' : s.elective ? ' kind-elective' : '';
+    return h('span', { class: 'tag' + kind }, h('span', { class: 'dot', style: { background: s ? s.color : '#999' } }), s ? s.name : id);
   }
   // The selected tab already says where the user is: pages show only their actions, no title.
   function pageActions(...buttons) {
@@ -3215,19 +3221,18 @@ const SAMPLE_DATA = {
     const list = subjectsOf(sy);
     return h('section', null,
       pageActions(
+        h('div', { class: 'kind-legend' }, [['', 'normal'], [' kind-elective', 'eletiva'], [' kind-group', 'agrupadora']].map(([k, label]) => h('span', { class: 'tag' + k }, label))),
         btn('+ Nova matéria', () => editSubject(), 'primary')),
       list.length ? h('table', { class: 'data' },
-        h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Tipo'), h('th', null, 'Espaço'), h('th', null, 'Professores habilitados'), h('th', null, 'Aulas/semana (todas as turmas)'), h('th', null, 'Regras'), h('th', null, ''))),
+        h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Espaço'), h('th', null, 'Matérias agrupadas'), h('th', null, 'Professores habilitados'), h('th', null, 'Aulas/semana (todas as turmas)'), h('th', null, 'Regras'), h('th', null, ''))),
         h('tbody', null, list.map(s => {
           const teachers = teachersOf(sy).filter(t => t.subjectIds.includes(s.id));
           const demand = classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
           const group = E.isGroupSubject(s);
           return h('tr', null,
             h('td', null, subjectTag(s.id)),
-            h('td', null, group ? h('div', { class: 'group-members' }, h('span', { class: 'muted' }, 'agrupadora'),
-                s.group.subjectIds.length ? h('div', null, s.group.subjectIds.map(subjectTag)) : h('div', { class: 'muted small' }, 'nenhuma matéria'))
-              : h('span', { class: 'muted' }, s.elective ? 'eletiva' : 'normal')),
             h('td', null, roomOfSubject(s.id) ? roomOfSubject(s.id).name : h('span', { class: 'muted' }, '—')),
+            h('td', null, !group ? h('span', { class: 'muted' }, '—') : s.group.subjectIds.length ? h('div', { class: 'group-members' }, s.group.subjectIds.map(subjectTag)) : h('span', { class: 'badge warn' }, 'nenhuma')),
             h('td', null, group ? h('span', { class: 'muted' }, '—') : teachers.length ? teachers.map(t => t.name).join(', ') : h('span', { class: 'badge warn' }, 'nenhum')),
             h('td', null, demand),
             h('td', null, rulesBadge(s.rules)),
