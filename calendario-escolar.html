@@ -214,6 +214,7 @@
   input[type=color] { width: 44px; height: 34px; border: 1.5px solid var(--border); border-radius: 8px; padding: 2px; background: #fff; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
   .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 14px; }
+  .grid3.class-head { grid-template-columns: 2fr 1fr 2fr; }
   label.check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -715,8 +716,22 @@ const Engine = (() => {
     };
   }
 
+  // Grades (séries) are shared by every school year and have no screen of their own: they are edited in the JSON.
+  // Their order in the list is the order of the grades.
+  const DEFAULT_GRADES = [
+    ...[1, 2, 3, 4, 5].map(n => ({ id: `grade-inf${n}`, name: `Infantil ${n}` })),
+    ...Array.from({ length: 12 }, (_, i) => ({ id: `grade-${i + 1}`, name: `${i + 1}º ano` })),
+  ];
+  // The grade a class name starts with ("6º Ano A" → "6º ano"), for files written before classes had one.
+  function gradeFromName(name, grades) {
+    const key = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[º°ª]/g, ' ').replace(/\s+/g, ' ').trim();
+    const n = key(name);
+    const g = grades.find(x => n === key(x.name) || n.startsWith(key(x.name) + ' '));
+    return g ? g.id : null;
+  }
+
   function emptyData() {
-    return { schemaVersion: SCHEMA_VERSION, schoolYears: [], rooms: [], subjects: [], teachers: [], classes: [], timetables: [], events: [] };
+    return { schemaVersion: SCHEMA_VERSION, grades: DEFAULT_GRADES.map(g => ({ ...g })), schoolYears: [], rooms: [], subjects: [], teachers: [], classes: [], timetables: [], events: [] };
   }
 
   function indexData(data) {
@@ -2052,8 +2067,11 @@ const Engine = (() => {
       if (!Array.isArray(raw[k])) { errors.push(`"${k}" deve ser uma lista.`); return []; }
       return raw[k].filter(x => x && typeof x === 'object');
     };
+    const grades = raw.grades == null ? DEFAULT_GRADES.map(g => ({ ...g }))
+      : list('grades').map(g => ({ id: String(g.id || uid('grade')), name: String(g.name || 'Série') }));
     const data = {
       schemaVersion: SCHEMA_VERSION,
+      grades,
       // Schema 1 kept weekdays, timeSlots and holidays on the school year: they become its single calendar.
       schoolYears: list('schoolYears').map(s => {
         const id = String(s.id || uid('sy'));
@@ -2083,6 +2101,7 @@ const Engine = (() => {
       })),
       classes: list('classes').map(c => ({
         id: String(c.id || uid('class')), name: String(c.name || 'Turma'), schoolYearId: c.schoolYearId || '', calendarId: c.calendarId || '',
+        gradeId: c.gradeId === undefined ? gradeFromName(c.name, grades) : grades.some(g => g.id === String(c.gradeId)) ? String(c.gradeId) : null,
         requirements: (Array.isArray(c.requirements) ? c.requirements : []).filter(r => r && r.subjectId)
           .map(r => ({ subjectId: String(r.subjectId), weeklyLessons: Math.max(0, Number(r.weeklyLessons) || 0), teacherId: r.teacherId || null,
             groupLessons: groupLessonsOf(r) })),
@@ -2401,7 +2420,7 @@ const Engine = (() => {
   function sliceSchoolYear(data, schoolYearId) {
     const of = k => (data[k] || []).filter(x => x.schoolYearId === schoolYearId);
     return {
-      schemaVersion: SCHEMA_VERSION, schoolYears: (data.schoolYears || []).filter(x => x.id === schoolYearId),
+      schemaVersion: SCHEMA_VERSION, grades: data.grades || [], schoolYears: (data.schoolYears || []).filter(x => x.id === schoolYearId),
       rooms: of('rooms'), subjects: of('subjects'), teachers: of('teachers'), classes: of('classes'), timetables: of('timetables'), events: of('events'),
     };
   }
@@ -2409,7 +2428,7 @@ const Engine = (() => {
   // Upserts every entity of `incoming` (by id) into a copy of `base`.
   function mergeData(base, incoming) {
     const out = JSON.parse(JSON.stringify(base));
-    for (const k of ['schoolYears', 'rooms', 'subjects', 'teachers', 'classes', 'timetables', 'events']) {
+    for (const k of ['grades', 'schoolYears', 'rooms', 'subjects', 'teachers', 'classes', 'timetables', 'events']) {
       const map = new Map((out[k] || []).map(x => [x.id, x]));
       for (const item of incoming[k] || []) map.set(item.id, item);
       out[k] = [...map.values()];
@@ -2418,7 +2437,7 @@ const Engine = (() => {
   }
 
   return {
-    SCHEMA_VERSION, WEEKDAYS, ACTIONS, CONDITION_FIELDS, isGroupSubject, isGroupAlloc, groupAccepts, teachesClass, allocationLessons, evaluateFlex,
+    SCHEMA_VERSION, DEFAULT_GRADES, WEEKDAYS, ACTIONS, CONDITION_FIELDS, isGroupSubject, isGroupAlloc, groupAccepts, teachesClass, allocationLessons, evaluateFlex,
     weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, lessonSlots, slotKey,
     emptyData, indexData, matchCondition, ruleMatches, ruleAllows, createState, buildState, evaluate, evaluateMove,
     generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, weekdayOfDate, normalizeData, normalizeRules, mergeData,
@@ -2554,6 +2573,7 @@ const SAMPLE_DATA = {
   ],
   classes: ['6º Ano A', '6º Ano B', '7º Ano A', '8º Ano A'].map((name, i) => ({
     id: ['c-6a', 'c-6b', 'c-7a', 'c-8a'][i], name, schoolYearId: 'sy-2027', calendarId: i === 1 ? 'calendar-tarde' : 'calendar-integral',
+    gradeId: ['grade-6', 'grade-6', 'grade-7', 'grade-8'][i],
     requirements: [
       { subjectId: 'subj-por', weeklyLessons: 5, teacherId: null },
       { subjectId: 'subj-mat', weeklyLessons: 5, teacherId: null },
@@ -3868,6 +3888,8 @@ const SAMPLE_DATA = {
       empty: emptyState('Nenhuma turma cadastrada.', btn('+ Nova turma', () => editClass(), 'primary')),
       columns: [
         { label: 'Turma', sort: c => c.name },
+        { label: 'Série', sort: c => c.gradeId ? data.grades.findIndex(g => g.id === c.gradeId) : Infinity, filterOrder: true,
+          filter: c => c.gradeId ? [[c.gradeId, nameOf(data.grades, c.gradeId)]] : [NONE] },
         { label: 'Matérias', filter: c => pairsOf(c.requirements.map(r => r.subjectId), data.subjects) },
         multiCal ? { label: 'Calendário', sort: c => calOfClass(sy, c.id).name, filter: c => [[calOfClass(sy, c.id).id, calOfClass(sy, c.id).name]] } : null,
         { label: 'Aulas/sem.', title: 'Aulas e eventos por semana / horários da semana', sort: c => needOf(c),
@@ -3875,7 +3897,7 @@ const SAMPLE_DATA = {
         { label: 'Regras', sort: c => c.rules.length },
         { label: 'Grade', sort: c => (calendarOf(sy.id, c.id) || { allocations: [] }).allocations.length, filter: c => [hasGrid(c) ? ['yes', 'Gerada'] : ['no', 'Não gerada']] },
         ''],
-      text: c => [c.name, calOfClass(sy, c.id).name, ...c.requirements.map(r => nameOf(data.subjects, r.subjectId))].join(' '),
+      text: c => [c.name, c.gradeId ? nameOf(data.grades, c.gradeId) : '', calOfClass(sy, c.id).name, ...c.requirements.map(r => nameOf(data.subjects, r.subjectId))].join(' '),
       legend: [...kindLegend(), swatch('#e7f5ea', 'aulas cabem na semana', 'lg-sep'), swatch('#fff1dc', 'aulas passam dos horários da semana')],
       row: c => {
         const need = needOf(c);
@@ -3883,6 +3905,7 @@ const SAMPLE_DATA = {
         const cal = calendarOf(sy.id, c.id);
         return h('tr', null,
           h('td', null, h('strong', null, c.name)),
+          h('td', { class: 'nw' }, c.gradeId ? nameOf(data.grades, c.gradeId) : h('span', { class: 'muted' }, '—')),
           h('td', null, c.requirements.map(r => subjectTag(r.subjectId))),
           multiCal ? h('td', { class: 'nw' }, calOfClass(sy, c.id).name) : null,
           h('td', null, h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok') }, `${need} / ${capacity} slots`)),
@@ -3903,7 +3926,7 @@ const SAMPLE_DATA = {
     commit('Turma excluída');
   }
   function editClass(existing) {
-    const d = existing ? clone(existing) : { id: E.uid('class'), name: '', schoolYearId: currentSchoolYear().id, calendarId: currentSchoolYear().calendars[0].id, requirements: [], rules: [] };
+    const d = existing ? clone(existing) : { id: E.uid('class'), name: '', schoolYearId: currentSchoolYear().id, calendarId: currentSchoolYear().calendars[0].id, gradeId: null, requirements: [], rules: [] };
     // The subjects of the class are listed once, in order: subjects with lessons of their own, and each grouping
     // subject with its member subjects nested under it (lessons of each member inside the group's slots).
     // A requirement used only inside groups (weeklyLessons 0) shows only under them. `own` keeps the rows
@@ -3986,8 +4009,10 @@ const SAMPLE_DATA = {
         }
         return h('div', null,
           formPanel('Turma', null,
-            h('div', { class: 'grid2' },
+            h('div', { class: 'grid3 class-head' },
               field('Nome', textInput(d, 'name', { placeholder: 'Ex.: 6º Ano A', style: { width: '100%' } })),
+              field('Série', selectEl([{ value: '', label: '—' }, ...data.grades.map(g => ({ value: g.id, label: g.name }))], d.gradeId,
+                v => { d.gradeId = v || null; }, { style: { width: '100%' } })),
               field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), cal.id, v => { d.calendarId = v; renderModals(); }),
                 `${cal.weekdays.map(E.weekdayShort).join(', ')} · ${plural(E.lessonSlots(cal.timeSlots).length, 'aula', 'aulas')} por dia`))),
           formPanel('Matérias e carga semanal',
@@ -5516,10 +5541,10 @@ const SAMPLE_DATA = {
       '</modelo_de_dados>',
       '',
       '<regras_de_integridade>',
-      '1. Estrutura: mantenha "schemaVersion": 3 e as coleções de topo schoolYears, rooms, subjects, teachers, classes, events e timetables.',
+      '1. Estrutura: mantenha "schemaVersion": 3 e as coleções de topo grades, schoolYears, rooms, subjects, teachers, classes, events e timetables.',
       '   Não crie campos que não estão no modelo e não remova campos existentes.',
       '2. Ids: strings únicas em todo o arquivo. Nunca altere um id existente. Ids novos seguem os prefixos do modelo (sy-, calendar-, ts-,',
-      '   hol-, room-, subj-, t-, c-, ev-, tt-, alloc-, rule-) e não colidem com os existentes.',
+      '   hol-, room-, subj-, t-, c-, ev-, tt-, alloc-, rule-, grade-) e não colidem com os existentes.',
       '3. Ano letivo: rooms, subjects, teachers, classes, events e timetables têm "schoolYearId" de um ano existente, e só fazem referência',
       '   a entidades do mesmo ano.',
       '4. Calendários: weekdays de 1 (segunda) a 7 (domingo); timeSlots com "start" < "end" no formato "HH:MM", sem sobreposição;',
@@ -5531,7 +5556,7 @@ const SAMPLE_DATA = {
       '   "group.elective": true; as demais exigem "group.regular": true).',
       '7. Professores: "subjectIds" só com matérias não agrupadoras; "classIds" null (todas as turmas) ou turmas do mesmo ano;',
       '   "maxWeeklyLessons" null ou inteiro positivo.',
-      '8. Turmas: "calendarId" de um calendário do ano. Em "requirements", no máximo um item por matéria; "weeklyLessons" inteiro >= 0;',
+      '8. Turmas: "calendarId" de um calendário do ano; "gradeId" null ou uma série de "grades" (as séries não pertencem a um ano letivo). Em "requirements", no máximo um item por matéria; "weeklyLessons" inteiro >= 0;',
       '   "teacherId" null ou um professor que tem a matéria em "subjectIds" e pode lecionar na turma. "groupLessons" ({ idDaAgrupadora: n })',
       '   só cita agrupadoras que estão nos requirements da turma e contêm a matéria, com n <= aulas semanais da agrupadora. O requirement',
       '   da própria agrupadora tem "teacherId": null e "groupLessons": {}.',
@@ -5602,6 +5627,9 @@ const SAMPLE_DATA = {
 
   const MODEL_DOC = `{
   "schemaVersion": 3,
+  "grades": [                            // Séries: valem para todos os anos letivos; a ordem da lista é a ordem das séries
+    { "id": "grade-6", "name": "6º ano" }
+  ],
   "schoolYears": [{                      // Ano letivo
     "id": "sy-2027", "name": "2027", "startDate": "2027-02-01", "endDate": "2027-12-10",
     "calendars": [{                      // um ou mais calendários; cada turma segue um deles
@@ -5640,6 +5668,7 @@ const SAMPLE_DATA = {
   }],
   "classes": [{                          // Turmas
     "id": "c-6a", "name": "6º Ano A", "schoolYearId": "sy-2027", "calendarId": "calendar-integral",
+    "gradeId": "grade-6",                // série (de "grades") ou null
     "requirements": [
       { "subjectId": "subj-mat", "weeklyLessons": 5, "teacherId": null,
         "groupLessons": { "subj-flex": 1 } },   // aulas dentro de cada agrupadora, além das 5

@@ -87,12 +87,13 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 
 | Entidade      | Coleção       | Descrição |
 |---------------|---------------|-----------|
+| Série         | `grades`      | `id`, `name`. Vale para todos os anos letivos; a ordem da lista é a ordem das séries. Sem tela de cadastro: edite no JSON. Arquivos sem `grades` começam com Infantil 1 a 5 e 1º a 12º ano |
 | Ano Letivo    | `schoolYears` | nome, período, `calendars` (um ou mais) |
 | Calendário    | `schoolYears[].calendars` | nome, dias letivos (`weekdays` 1–7), horários (`timeSlots`, com `reserved` e `label` opcionais), feriados (`holidays`) |
 | Espaço físico | `rooms`       | `schoolYearId`, nome |
 | Matéria       | `subjects`    | `schoolYearId`, nome, cor, `roomId` (opcional), `elective` (marcação de eletiva), `group` (só nas agrupadoras: `{ regular, elective, subjectIds }`, os tipos aceitos e as matérias que fazem parte), `rules` |
 | Professor     | `teachers`    | `schoolYearId`, `subjectIds` habilitados, `classIds` habilitadas (`null` = todas), `maxWeeklyLessons`, `rules` |
-| Turma         | `classes`     | `schoolYearId`, `calendarId`, `requirements` (matéria, aulas/semana, professor opcional, `groupLessons`: aulas dentro de cada agrupadora, por id), `rules` |
+| Turma         | `classes`     | `schoolYearId`, `calendarId`, `gradeId` (série, ou `null`; em arquivos sem o campo, vem do início do nome: "6º Ano A" → 6º ano), `requirements` (matéria, aulas/semana, professor opcional, `groupLessons`: aulas dentro de cada agrupadora, por id), `rules` |
 | Evento        | `events`      | `schoolYearId`, nome, cor, `recurrence` (`weekly` ou `once`), `perWeek`, `date`, `duration`, `calendarId`, `roomId`, `teacherIds`, `classIds`, `placements` (`{ weekday, timeSlotId, locked }`; em `once`, só `timeSlotId`), `rules` |
 | Grade semanal | `timetables`  | uma por turma e ano letivo, com `allocations` |
 | Slot          | `slot`        | `{ weekday, timeSlotId }`: dia da semana + horário |

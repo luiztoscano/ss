@@ -1,5 +1,75 @@
 {
   "schemaVersion": 3,
+  "grades": [
+    {
+      "id": "grade-inf1",
+      "name": "Infantil 1"
+    },
+    {
+      "id": "grade-inf2",
+      "name": "Infantil 2"
+    },
+    {
+      "id": "grade-inf3",
+      "name": "Infantil 3"
+    },
+    {
+      "id": "grade-inf4",
+      "name": "Infantil 4"
+    },
+    {
+      "id": "grade-inf5",
+      "name": "Infantil 5"
+    },
+    {
+      "id": "grade-1",
+      "name": "1º ano"
+    },
+    {
+      "id": "grade-2",
+      "name": "2º ano"
+    },
+    {
+      "id": "grade-3",
+      "name": "3º ano"
+    },
+    {
+      "id": "grade-4",
+      "name": "4º ano"
+    },
+    {
+      "id": "grade-5",
+      "name": "5º ano"
+    },
+    {
+      "id": "grade-6",
+      "name": "6º ano"
+    },
+    {
+      "id": "grade-7",
+      "name": "7º ano"
+    },
+    {
+      "id": "grade-8",
+      "name": "8º ano"
+    },
+    {
+      "id": "grade-9",
+      "name": "9º ano"
+    },
+    {
+      "id": "grade-10",
+      "name": "10º ano"
+    },
+    {
+      "id": "grade-11",
+      "name": "11º ano"
+    },
+    {
+      "id": "grade-12",
+      "name": "12º ano"
+    }
+  ],
   "schoolYears": [
     {
       "id": "sy-2027",
@@ -952,6 +1022,7 @@
       "name": "6º Ano A",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-integral",
+      "gradeId": "grade-6",
       "requirements": [
         {
           "subjectId": "subj-por",
@@ -1079,6 +1150,7 @@
       "name": "6º Ano B",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-tarde",
+      "gradeId": "grade-6",
       "requirements": [
         {
           "subjectId": "subj-por",
@@ -1235,6 +1307,7 @@
       "name": "7º Ano A",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-integral",
+      "gradeId": "grade-7",
       "requirements": [
         {
           "subjectId": "subj-por",
@@ -1362,6 +1435,7 @@
       "name": "8º Ano A",
       "schoolYearId": "sy-2027",
       "calendarId": "calendar-integral",
+      "gradeId": "grade-8",
       "requirements": [
         {
           "subjectId": "subj-por",
