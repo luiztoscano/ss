@@ -269,6 +269,7 @@
   table.timetable tr.reserved-row th.time { color: #a3a3ad; }
   .reserved-band { height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #8a8a95;
     background: repeating-linear-gradient(-45deg, #f3f3f8 0 8px, #ececf3 8px 16px); }
+  ul.pinned-slots { margin: 4px 0 2px; padding-left: 18px; }
   .lesson-stack { display: flex; flex-direction: column; gap: 3px; height: 100%; }
   .lesson-stack .lesson { display: flex; align-items: baseline; gap: 6px; padding-top: 3px; padding-bottom: 3px; min-height: 0; white-space: nowrap; overflow: hidden; }
   .lesson-stack .lesson { flex: 1; }
@@ -669,13 +670,13 @@ const Engine = (() => {
     const inRoom = roomId ? overlapping(st, listAt(st.roomDay, roomId, ctx.weekday), ctx.timeSlot) : [];
     if (inRoom.length) {
       const room = idx.rooms.get(roomId).name, b = inRoom[0];
-      hard.push({ code: 'roomBusy', reason: `${room} já ocupado(a)`,
+      hard.push({ code: 'roomBusy', reason: `${room} já ocupado(a)`, otherClassId: b.classId,
         message: `${room} já está em uso por ${nameOf(idx.subjects, b.subjectId)} (${nameOf(idx.classes, b.classId)}) neste horário` });
     }
     if (teacher) {
       const busyT = overlapping(st, listAt(st.teacherDay, teacher.id, ctx.weekday), ctx.timeSlot)[0];
       if (busyT) {
-        hard.push({ code: 'teacherBusy', reason: `${teacher.name} já ocupado(a) em outra turma`,
+        hard.push({ code: 'teacherBusy', reason: `${teacher.name} já ocupado(a) em outra turma`, otherClassId: busyT.classId,
           message: `${teacher.name} já leciona para ${nameOf(idx.classes, busyT.classId)} neste horário` });
       }
       if (!(teacher.subjectIds || []).includes(ctx.subjectId)) {
@@ -794,12 +795,23 @@ const Engine = (() => {
         }
       }
       for (const a of lockedWork) place(st, a);
+      for (const a of pinnedWork) place(st, a);
       return st;
     };
+    const pinnedWork = [];
     const ctxFor = (req, teacherId, s) => ({ classId: req.classId, subjectId: req.subjectId, teacherId, weekday: s.weekday, timeSlot: s.timeSlot });
 
+    // Subjects bound to given days and times (an "allow only" rule of the subject, or of the class
+    // naming the subject) are non-negotiable: they are placed before anything else.
+    const allowOnly = r => r.enabled !== false && r.action && r.action.type === 'allowOnly';
+    const isPinned = (cls, subjectId) => {
+      const subject = (data.subjects || []).find(s => s.id === subjectId);
+      if (subject && (subject.rules || []).some(allowOnly)) return true;
+      return (cls.rules || []).filter(allowOnly).some(r => (r.conditionGroups || []).some(g => (g.conditions || []).some(c =>
+        c.field === 'subject' && c.operator !== 'notIn' && (c.values || []).includes(subjectId))));
+    };
     // Requirements still to place.
-    const reqs = [], impossible = [];
+    const reqs = [], impossible = [], pinnedReqs = [];
     for (const cls of targets) {
       for (const r of cls.requirements || []) {
         const lockedFor = lockedWork.filter(a => a.classId === cls.id && a.subjectId === r.subjectId);
@@ -808,24 +820,37 @@ const Engine = (() => {
         const fixedTeacher = r.teacherId || (lockedFor.find(a => a.teacherId) || {}).teacherId || null;
         let options = fixedTeacher ? [fixedTeacher]
           : (data.teachers || []).filter(t => t.schoolYearId === sy.id && (t.subjectIds || []).includes(r.subjectId)).map(t => t.id);
-        const req = { classId: cls.id, subjectId: r.subjectId, remaining, fixedTeacher, options, staticSlots: {} };
+        const req = { classId: cls.id, subjectId: r.subjectId, remaining, weekly: Number(r.weeklyLessons) || 0, fixedTeacher, options, staticSlots: {}, pinned: isPinned(cls, r.subjectId) };
         let total = 0;
         for (const tid of options) {
           const n = calOf(empty, cls.id).slots.filter(s => evaluate(empty, ctxFor(req, tid, s)).ok).length;
           req.staticSlots[tid] = n;
           total += n;
         }
-        if (!fixedTeacher) {
+        if (!fixedTeacher && !req.pinned) {
           // Prefer teachers that can cover every lesson of the requirement on their own.
           const enough = options.filter(t => req.staticSlots[t] >= remaining);
           options = (enough.length ? enough : options.filter(t => req.staticSlots[t] > 0));
           req.options = options;
         }
         req.difficulty = total / remaining;
-        if (!options.length || total === 0) impossible.push(req); else reqs.push(req);
+        if (!options.length) impossible.push(req);
+        else if (req.pinned) pinnedReqs.push(req);
+        else if (total === 0) impossible.push(req); else reqs.push(req);
       }
     }
-    reqs.sort((a, b) => a.difficulty - b.difficulty || b.remaining - a.remaining);
+    reqs.sort((a, b) => (b.pinned - a.pinned) || a.difficulty - b.difficulty || b.remaining - a.remaining);
+    // Subjects with mandatory days and times that a class does not list among its weekly subjects:
+    // without a weekly count nothing can be placed, so the report says so.
+    const outOfMatrix = [];
+    for (const subject of (data.subjects || []).filter(s => s.schoolYearId === sy.id && (s.rules || []).some(allowOnly))) {
+      for (const cls of targets) {
+        if ((cls.requirements || []).some(r => r.subjectId === subject.id)) continue;
+        const forClass = subject.rules.filter(allowOnly).some(r => !(r.conditionGroups || []).length || r.conditionGroups.some(g =>
+          (g.conditions || []).every(c => c.field !== 'class' || (c.operator === 'notIn' ? !(c.values || []).includes(cls.id) : (c.values || []).includes(cls.id)))));
+        if (forClass) outOfMatrix.push({ classId: cls.id, subjectId: subject.id });
+      }
+    }
     const lessonsOf = list => list.flatMap(req => Array.from({ length: req.remaining }, (_, k) => ({ req, k })));
 
     const candidates = (st, req, teacherId) => {
@@ -842,6 +867,40 @@ const Engine = (() => {
       id: uid('alloc'), classId: req.classId, subjectId: req.subjectId, teacherId,
       weekday: c.s.weekday, timeSlotId: c.s.timeSlot.id, locked: false, score: c.score,
     });
+
+    // 0) Mandatory lessons go in first, in a slot their rules allow, even when that clashes with
+    // another class (same teacher, same room) or a teacher's own rule: the other side is what gets
+    // adjusted, so the clash is placed and reported. Only a slot the class already uses is ruled out.
+    const ruleCodes = new Set(['ruleAllowOnly', 'ruleBlock', 'reserved', 'outsideCalendar']);
+    const pinnedFailed = [], forced = [];
+    {
+      const st0 = fresh();
+      const allowedSlots = req => calOf(st0, req.classId).slots.filter(s => !evaluate(st0, ctxFor(req, null, s)).hard.some(v => ruleCodes.has(v.code)));
+      const order = pinnedReqs.map(req => [req, allowedSlots(req)]).sort((a, b) => (a[1].length - a[0].remaining) - (b[1].length - b[0].remaining));
+      for (const [req, slots] of order) {
+        let teacher = req.fixedTeacher;
+        for (let k = 0; k < req.remaining; k++) {
+          let best = null;
+          for (const tid of teacher ? [teacher] : req.options) {
+            for (const s of slots) {
+              const ev = evaluate(st0, ctxFor(req, tid, s));
+              if (ev.hard.some(v => v.code === 'classBusy')) continue;
+              const cand = { tid, s, ev, bad: ev.hard.length, rank: ev.score + rnd() * 0.5 };
+              if (!best || cand.bad < best.bad || (cand.bad === best.bad && cand.rank > best.rank)) best = cand;
+            }
+          }
+          if (!best) { for (; k < req.remaining; k++) pinnedFailed.push({ req, k }); break; }
+          teacher = best.tid;
+          const a = mkAlloc(req, best.tid, { s: best.s, score: best.ev.score });
+          place(st0, a); pinnedWork.push(a);
+          if (best.bad) forced.push({
+            classId: req.classId, subjectId: req.subjectId, weekday: best.s.weekday, start: best.s.timeSlot.start, end: best.s.timeSlot.end,
+            problems: best.ev.hard.map(v => v.message), otherClassIds: [...new Set(best.ev.hard.map(v => v.otherClassId).filter(Boolean))],
+          });
+        }
+      }
+    }
+
 
     // 1) Depth-first search with backtracking, bounded by a step budget.
     const dfs = (st, lessons) => {
@@ -903,7 +962,7 @@ const Engine = (() => {
       for (let r = 0; r < restarts; r++) {
         const s2 = fresh();
         const order = r === 0 ? reqs
-          : reqs.map(q => [q, q.difficulty * (0.5 + rnd())]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+          : reqs.map(q => [q, q.difficulty * (0.5 + rnd())]).sort((a, b) => (b[0].pinned - a[0].pinned) || a[1] - b[1]).map(x => x[0]);
         const g = greedy(s2, lessonsOf(order));
         const sc = g.placed.reduce((s, a) => s + a.score, 0);
         if (!best || g.failed.length < best.failed.length || (g.failed.length === best.failed.length && sc > best.sc)) {
@@ -913,8 +972,28 @@ const Engine = (() => {
       }
       placed = best.placed; failed = best.failed; st = best.st;
     }
+    placed = [...pinnedWork, ...placed];
+    failed = [...pinnedFailed, ...failed];
 
     // Report lessons that could not be placed, with the most frequent blocking reasons.
+    // A subject with mandatory days and times is explained slot by slot, as things stood when it
+    // was placed (other classes and locked lessons only): which slots its rules allow and what
+    // blocks each of them.
+    const explainPinned = req => {
+      const st0 = fresh();
+      for (const a of pinnedWork) if (a.classId === req.classId && a.subjectId === req.subjectId) unplace(st0, a);
+      const allowed = calOf(st0, req.classId).slots.filter(s => !evaluate(st0, ctxFor(req, null, s)).hard.some(v => ruleCodes.has(v.code)));
+      const teacherName = id => (st0.idx.teachers.get(id) || {}).name || id;
+      const slots = allowed.map(s => {
+        const perTeacher = (req.options.length ? req.options : [null]).map(tid => ({ tid, hard: evaluate(st0, ctxFor(req, tid, s)).hard }));
+        const free = perTeacher.find(x => !x.hard.length);
+        return {
+          weekday: s.weekday, start: s.timeSlot.start, end: s.timeSlot.end, free: !!free,
+          problems: free ? [] : [...new Set(perTeacher.flatMap(x => x.hard.map(v => req.options.length > 1 && x.tid ? `${teacherName(x.tid)}: ${v.message}` : v.message)))],
+        };
+      });
+      return { allowedCount: allowed.length, weekly: req.weekly, slots };
+    };
     const diagnose = req => {
       if (!req.options.length) return ['Nenhum professor habilitado para esta matéria.'];
       const tally = new Map();
@@ -929,8 +1008,9 @@ const Engine = (() => {
     for (const l of failed) missingByReq.set(l.req, (missingByReq.get(l.req) || 0) + 1);
     for (const req of impossible) missingByReq.set(req, req.remaining);
     const unplaced = [...missingByReq.entries()].map(([req, missing]) => ({
-      classId: req.classId, subjectId: req.subjectId, missing, reasons: diagnose(req),
-    }));
+      classId: req.classId, subjectId: req.subjectId, missing, reasons: diagnose(req), pinned: !!req.pinned,
+      allowed: req.pinned ? explainPinned(req) : null,
+    })).sort((a, b) => b.pinned - a.pinned);
 
     const now = new Date().toISOString();
     const timetables = targets.map(cls => {
@@ -950,7 +1030,7 @@ const Engine = (() => {
       report: {
         method, steps: first.steps, durationMs: Date.now() - t0,
         placedCount: placed.length, lockedCount: lockedWork.length,
-        score: Math.round(placed.reduce((s, a) => s + a.score, 0) * 10) / 10, unplaced,
+        score: Math.round(placed.reduce((s, a) => s + a.score, 0) * 10) / 10, unplaced, outOfMatrix, forced,
       },
     };
   }
@@ -2631,15 +2711,44 @@ const SAMPLE_DATA = {
   function reportPanel(rep) {
     const how = rep.method === 'backtracking' ? 'busca completa com retrocesso' : 'heurística com reinícios (a busca completa excedeu o limite)';
     const close = iconBtn('×', () => { ui.report = null; render(); }, 'Fechar');
-    if (!rep.unplaced.length) {
+    const outOfMatrix = rep.outOfMatrix || [];
+    const outList = outOfMatrix.length ? h('ul', null, outOfMatrix.map(o => h('li', null,
+      h('strong', null, `${nameOf(data.classes, o.classId)} — ${nameOf(data.subjects, o.subjectId)}: `),
+      'tem dia e horário obrigatórios, mas não está nas matérias e carga semanal da turma, por isso não foi alocada. ',
+      h('a', { href: '#', onclick: e => { e.preventDefault(); const c = find(data.classes, o.classId); if (c) editClass(c); } }, 'Incluir na turma')))) : null;
+    const forced = rep.forced || [];
+    const forcedList = forced.length ? h('ul', null, forced.map(f => h('li', null,
+      h('strong', null, `${nameOf(data.classes, f.classId)} — ${nameOf(data.subjects, f.subjectId)}, ${E.weekdayShort(f.weekday)} ${f.start}–${f.end}: `),
+      f.problems.join('; '), '. ',
+      f.otherClassIds.map((id, i) => h('span', null, i ? ' · ' : '',
+        h('a', { href: '#', onclick: e => { e.preventDefault(); ui.calView = 'class'; ui.classId = id; runGenerate([id]); } }, `Gerar ${nameOf(data.classes, id)} de novo`)))))) : null;
+    const forcedHead = forced.length ? h('div', null, h('strong', null, 'Matérias com dia e horário obrigatórios alocadas com inconsistência (ajuste a outra turma):')) : null;
+    if (!rep.unplaced.length && !outOfMatrix.length && !forced.length) {
       return h('div', { class: 'alert ok row' }, h('span', null, `Todas as ${rep.placedCount} aulas foram alocadas${rep.lockedCount ? ` (+${rep.lockedCount} fixadas mantidas)` : ''} em ${rep.durationMs} ms — ${how}.`), h('span', { class: 'spacer' }), close);
     }
+    const missing = rep.unplaced.reduce((n, u) => n + u.missing, 0);
     return h('div', { class: 'alert warn' },
-      h('div', { class: 'row' }, h('strong', null, `${rep.placedCount} aulas alocadas, mas ${rep.unplaced.reduce((n, u) => n + u.missing, 0)} não couberam (${how}).`), h('span', { class: 'spacer' }), close),
-      h('ul', null, rep.unplaced.map(u => h('li', null,
-        h('strong', null, `${nameOf(data.classes, u.classId)} — ${nameOf(data.subjects, u.subjectId)}: `), `faltam ${u.missing}. `,
-        u.reasons.length ? h('span', null, 'Principais impedimentos: ', u.reasons.join('; '), '.') : null))),
-      h('div', null, h('small', null, 'Dica: revise regras obrigatórias, habilitações e cargas máximas, ou fixe manualmente algumas aulas e gere de novo.')));
+      h('div', { class: 'row' }, h('strong', null, missing
+        ? `${rep.placedCount} aulas alocadas, mas ${missing} não couberam (${how}).`
+        : `Todas as ${rep.placedCount} aulas da matriz foram alocadas${outOfMatrix.length ? ', mas há matérias obrigatórias fora da matriz' : ''}.`), h('span', { class: 'spacer' }), close),
+      forcedHead, forcedList,
+      rep.unplaced.length ? h('ul', null, rep.unplaced.map(u => h('li', null,
+        h('strong', null, `${nameOf(data.classes, u.classId)} — ${nameOf(data.subjects, u.subjectId)}: `),
+        u.pinned ? h('span', { class: 'badge hard', style: { marginRight: '6px' } }, 'dia e horário obrigatórios') : null, `faltam ${u.missing}. `,
+        u.allowed ? pinnedDetail(u) : u.reasons.length ? h('span', null, 'Principais impedimentos: ', u.reasons.join('; '), '.') : null))) : null,
+      outList,
+      rep.unplaced.length ? h('div', null, h('small', null, 'Dica: revise regras obrigatórias, habilitações e cargas máximas, ou fixe manualmente algumas aulas e gere de novo.')) : null);
+  }
+
+  function pinnedDetail(u) {
+    const a = u.allowed;
+    if (!a.allowedCount) return h('span', null, 'As regras da matéria e da turma não deixam nenhum horário livre na semana. Revise a regra de dias e horários.');
+    if (a.allowedCount < a.weekly) return h('strong', null, `As regras permitem só ${plural(a.allowedCount, 'horário', 'horários')} por semana, mas a turma precisa de ${a.weekly} aulas. Aumente os horários permitidos ou reduza as aulas semanais.`);
+    return h('span', null,
+      `As regras permitem ${plural(a.allowedCount, 'horário', 'horários')} por semana:`,
+      h('ul', { class: 'pinned-slots' }, a.slots.map(s => h('li', null,
+        h('strong', null, `${E.weekdayShort(s.weekday)} ${s.start}–${s.end}: `),
+        s.free ? 'livre (não coube junto com as outras aulas desta matéria)' : s.problems.join('; ')))));
   }
 
   function issuesPanel(sy, issues) {
@@ -2940,7 +3049,7 @@ const SAMPLE_DATA = {
           data.timetables.push(cal);
         });
         ui.report = res.report;
-        commit(res.report.unplaced.length ? 'Geração concluída com pendências' : 'Calendários gerados');
+        commit(res.report.unplaced.length || (res.report.forced || []).length ? 'Geração concluída com pendências' : 'Calendários gerados');
       } catch (e) {
         console.error(e); toast('Erro ao gerar: ' + e.message, 'error');
       } finally { busy.classList.remove('on'); }
