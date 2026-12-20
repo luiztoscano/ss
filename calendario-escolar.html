@@ -224,8 +224,22 @@
   /* Subject pills: the background tells the kind (normal, elective, grouping). */
   .tag.kind-elective { background: #d2efdf; color: #17583f; }
   .tag.kind-group { background: #ded6fa; color: #3f3291; }
-  .kind-legend { display: flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12px; }
-  .kind-legend .tag { margin: 0; }
+  /* List screens: toolbar, table filling the window, footer with legend and count. */
+  main.container:has(.list-page) { padding-bottom: 24px; }
+  .list-page { display: flex; flex-direction: column; min-height: 360px; height: calc(100vh - var(--header-h, 68px) - var(--footer-h, 44px) - 40px); }
+  .list-toolbar { position: static; }
+  input[type=search].list-search { width: 260px; border: 1.5px solid var(--border); border-radius: 8px; padding: 7px 10px; background: #fff; }
+  .list-toolbar .on { border-color: var(--eleva-orange); box-shadow: 0 0 0 2px #ffe3c4; }
+  .link-btn { background: none; border: 0; padding: 0 4px; color: var(--eleva-orange-dark); cursor: pointer; font: 600 13px var(--font-body); text-decoration: underline; }
+  .link-btn[hidden] { display: none; }
+  .list-card { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+  .list-scroll { flex: 1; min-height: 0; overflow: auto; }
+  .list-card table.data { box-shadow: none; border: 0; border-radius: 0; overflow: visible; }
+  .list-card table.data thead th { position: sticky; top: 0; z-index: 1; box-shadow: 0 1px 0 var(--border); }
+  .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 14px; border-top: 1px solid var(--border); background: #fbfbfe; font-size: 12px; color: var(--muted); }
+  .list-foot .legend { margin: 0; }
+  .legend .lg-sep { margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--border); }
+  table.data tr.list-none td { text-align: center; color: var(--muted); padding: 32px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .badge { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f1f1f7; color: var(--muted); letter-spacing: .02em; }
   table.data td:first-child, table.data td.nw { white-space: nowrap; }
@@ -522,6 +536,8 @@
   .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 8px 0 12px; flex-wrap: wrap; }
   .legend { align-items: center; } .legend .cal-pill { margin-left: auto; font-style: normal; }
   table.timetable thead th.corner { text-align: left; padding: 0 4px 4px 0; vertical-align: bottom; letter-spacing: normal; text-transform: none; }
+  .legend .lg-issue::before { background: #fff; box-shadow: inset 3px 0 0 #d0453a; }
+  .legend .lg-icon { display: inline-flex; align-items: center; gap: 6px; } .legend .lg-icon::before, .legend .lg-icon span::before { display: none; }
   .legend .lg-conflict::before { box-shadow: inset 0 0 0 2px #d0453a; border-color: transparent; background: #fff; }
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); border: 1px solid var(--border); }
 
@@ -2591,7 +2607,7 @@ const SAMPLE_DATA = {
   let data = loadData();
   const ui = {
     tab: 'schoolYears', schoolYearId: null, calView: 'class', classId: null, teacherId: null,
-    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualDate: null, annualTab: 'day', annualFilter: 'all', annualFilterIds: {}, revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
+    keepLocked: true, report: null, loadScope: 'qualified', sideTab: 'summary', annualDate: null, annualTab: 'day', annualFilter: 'all', annualFilterIds: {}, listFilters: {}, revealMonth: null, importMode: 'replace', importResult: null, importDraft: '', exportScope: 'year', promptDraft: '', settingsTab: 'export',
   };
   const modals = [];
 
@@ -2707,6 +2723,44 @@ const SAMPLE_DATA = {
     return h('div', { class: 'brand' }, mark,
       h('span', { class: 'brand-word' }, h('span', { class: 'light' }, 'ESCOLA'), h('span', { class: 'bold' }, 'Eleva')));
   }
+  // List screens (Espaços, Matérias, Turmas, Professores, Eventos) share one layout: a toolbar with the text
+  // search, the filters of the screen and the "new" button; the table filling the window (it scrolls inside,
+  // under a fixed header); a footer with the legend on the left and the count on the right.
+  // Searching and filtering redraw only the rows, so the search box keeps the focus.
+  const plainText = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function listPage(o) {
+    if (!o.items.length) return h('section', null, o.empty);
+    const st = ui.listFilters[o.key] || (ui.listFilters[o.key] = { q: '' });
+    const filters = o.filters.filter(f => f.options.length > 1);
+    const tbody = h('tbody', null), count = h('span', { class: 'list-count' });
+    const search = h('input', { type: 'search', class: 'list-search', placeholder: 'Pesquisar…', value: st.q, oninput: e => { st.q = e.target.value; refresh(); } });
+    const selects = filters.map(f => selectEl([{ value: '', label: f.label }, ...f.options], st[f.key] || '', v => { st[f.key] = v; refresh(); }, { title: f.label }));
+    const clear = h('button', { class: 'link-btn', onclick: () => {
+      st.q = ''; search.value = ''; filters.forEach((f, i) => { st[f.key] = ''; selects[i].value = ''; }); refresh(); } }, 'Limpar');
+    function refresh() {
+      const words = plainText(st.q).split(/\s+/).filter(Boolean);
+      const shown = o.items.filter(it => words.every(w => plainText(o.text(it)).includes(w)) && filters.every(f => !st[f.key] || f.test(it, st[f.key])));
+      tbody.replaceChildren(...(shown.length ? shown.flatMap(it => [].concat(o.row(it)))
+        : [h('tr', { class: 'list-none' }, h('td', { colspan: o.columns.length }, 'Nenhum resultado para a pesquisa e os filtros.'))]));
+      const all = plural(o.items.length, o.noun[0], o.noun[1]);
+      count.textContent = shown.length === o.items.length ? all : `${shown.length} de ${all}`;
+      clear.hidden = !(st.q || filters.some(f => st[f.key]));
+      search.classList.toggle('on', !!st.q);
+      selects.forEach((el, i) => el.classList.toggle('on', !!st[filters[i].key]));
+    }
+    refresh();
+    return h('section', { class: 'list-page' },
+      h('div', { class: 'cal-toolbar card list-toolbar' }, search, selects, clear, h('span', { class: 'spacer' }), btn(o.addLabel, o.onAdd, 'primary')),
+      h('div', { class: 'card list-card' },
+        h('div', { class: 'list-scroll' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, o.columns.map(c => h('th', null, c)))), tbody)),
+        h('div', { class: 'list-foot' }, o.legend && o.legend.length ? h('div', { class: 'legend' }, o.legend) : h('span', null), count)));
+  }
+  // Legend items, the same in every screen: a color swatch (as in the Calendário), or an icon.
+  const swatch = (color, text, cls = '') => h('span', { class: cls, style: { '--c': color } }, text);
+  const iconLegend = (icon, text) => h('span', { class: 'lg-icon' }, icon, text);
+  const optionsOf = list => list.map(x => ({ value: x.id, label: x.name }));
+  // Subject pills are colored by kind on every screen, so every list with pills carries this legend.
+  const kindLegend = () => [swatch('#f1f1f7', 'normal'), swatch('#d2efdf', 'eletiva'), swatch('#ded6fa', 'agrupadora')];
   function emptyState(msg, ...actions) { return h('div', { class: 'card empty' }, h('p', null, msg), h('div', { class: 'row', style: { justifyContent: 'center' } }, actions)); }
 
   function toast(msg, type = '') {
@@ -3257,25 +3311,31 @@ const SAMPLE_DATA = {
     const sy = currentSchoolYear();
     if (!sy) return needYear('Matérias');
     const list = subjectsOf(sy);
-    return h('section', null,
-      pageActions(
-        h('div', { class: 'kind-legend' }, [['', 'normal'], [' kind-elective', 'eletiva'], [' kind-group', 'agrupadora']].map(([k, label]) => h('span', { class: 'tag' + k }, label))),
-        btn('+ Nova matéria', () => editSubject(), 'primary')),
-      list.length ? h('table', { class: 'data' },
-        h('thead', null, h('tr', null, h('th', null, 'Matéria'), h('th', null, 'Espaço'), h('th', null, 'Matérias agrupadas'), h('th', null, 'Professores habilitados'), h('th', null, 'Aulas/semana (todas as turmas)'), h('th', null, 'Regras'), h('th', null, ''))),
-        h('tbody', null, list.map(s => {
-          const teachers = teachersOf(sy).filter(t => t.subjectIds.includes(s.id));
-          const demand = classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
-          const group = E.isGroupSubject(s);
-          return h('tr', null,
-            h('td', null, subjectTag(s.id)),
-            h('td', null, roomOfSubject(s.id) ? roomOfSubject(s.id).name : h('span', { class: 'muted' }, '—')),
-            h('td', null, !group ? h('span', { class: 'muted' }, '—') : s.group.subjectIds.length ? h('div', { class: 'group-members' }, s.group.subjectIds.map(subjectTag)) : h('span', { class: 'badge warn' }, 'nenhuma')),
-            h('td', null, group ? h('span', { class: 'muted' }, '—') : teachers.length ? teachers.map(t => t.name).join(', ') : h('span', { class: 'badge warn' }, 'nenhum')),
-            h('td', null, demand),
-            h('td', null, rulesBadge(s.rules)),
-            h('td', null, h('div', { class: 'actions' }, btn('Excluir', () => deleteSubject(s), 'sm danger'), btn('Editar', () => editSubject(s), 'sm'))));
-        }))) : emptyState('Nenhuma matéria cadastrada.', btn('+ Nova matéria', () => editSubject(), 'primary')));
+    const teachersOfSubject = s => teachersOf(sy).filter(t => t.subjectIds.includes(s.id));
+    return listPage({
+      key: 'subjects', items: list, noun: ['matéria', 'matérias'], addLabel: '+ Nova matéria', onAdd: () => editSubject(),
+      empty: emptyState('Nenhuma matéria cadastrada.', btn('+ Nova matéria', () => editSubject(), 'primary')),
+      columns: ['Matéria', 'Espaço', 'Matérias agrupadas', 'Professores habilitados', 'Aulas/semana (todas as turmas)', 'Regras', ''],
+      text: s => [s.name, (roomOfSubject(s.id) || {}).name, ...(s.group ? s.group.subjectIds.map(id => nameOf(data.subjects, id)) : []), ...teachersOfSubject(s).map(t => t.name)].join(' '),
+      filters: [
+        { key: 'kind', label: 'Tipo: todos', options: SUBJECT_KINDS.map(([k, label]) => ({ value: k, label })), test: (s, v) => kindOf(s) === v },
+        { key: 'room', label: 'Espaço: todos', options: [{ value: '-', label: 'Sem espaço' }, ...optionsOf(roomsOf(sy))], test: (s, v) => (s.roomId || '-') === v },
+      ],
+      legend: kindLegend(),
+      row: s => {
+        const teachers = teachersOfSubject(s);
+        const demand = classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
+        const group = E.isGroupSubject(s);
+        return h('tr', null,
+          h('td', null, subjectTag(s.id)),
+          h('td', null, roomOfSubject(s.id) ? roomOfSubject(s.id).name : h('span', { class: 'muted' }, '—')),
+          h('td', null, !group ? h('span', { class: 'muted' }, '—') : s.group.subjectIds.length ? h('div', { class: 'group-members' }, s.group.subjectIds.map(subjectTag)) : h('span', { class: 'badge warn' }, 'nenhuma')),
+          h('td', null, group ? h('span', { class: 'muted' }, '—') : teachers.length ? teachers.map(t => t.name).join(', ') : h('span', { class: 'badge warn' }, 'nenhum')),
+          h('td', null, demand),
+          h('td', null, rulesBadge(s.rules)),
+          h('td', null, h('div', { class: 'actions' }, btn('Excluir', () => deleteSubject(s), 'sm danger'), btn('Editar', () => editSubject(s), 'sm'))));
+      },
+    });
   }
   function rulesBadge(rules) {
     const active = rules.filter(r => r.enabled !== false).length;
@@ -3416,35 +3476,45 @@ const SAMPLE_DATA = {
     if (!sy) return needYear('Eventos');
     const list = eventsOf(sy);
     const issues = [...E.validateCalendars(data, sy.id).issues.filter(i => i.eventId), ...E.validateDatedEvents(data, sy.id).filter(i => i.date && i.timeSlotId)];
-    return h('section', null,
-      pageActions(btn('+ Novo evento', () => editEvent(), 'primary')),
-      list.length ? h('table', { class: 'data' },
-        h('thead', null, h('tr', null, h('th', null, 'Evento'), h('th', null, 'Quando'), h('th', null, 'Turmas'), h('th', null, 'Professores'),
-          h('th', null, 'Espaço'), h('th', null, 'Horário'), h('th', null, 'Regras'), h('th', null, ''))),
-        h('tbody', null, list.map(ev => {
-          const want = isOnceEv(ev) ? 1 : ev.perWeek;
-          const problems = issues.filter(i => i.eventId === ev.id && !i.pending);
-          const row = h('tr', { class: problems.length ? 'has-issue' : null },
-            h('td', null, eventTag(ev)),
-            h('td', { class: 'nw' }, eventWhen(ev), h('div', { class: 'muted small' }, plural(ev.duration, 'horário', 'horários') + (ev.duration > 1 ? ' seguidos' : ''))),
-            h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
-            h('td', null, ev.teacherIds.length ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
-            h('td', null, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
-            h('td', { class: 'nw' }, ev.placements.map(p => h('div', null, placementText(sy, ev, p), p.locked ? lockIcon() : null)),
-              ev.placements.length < want ? h('span', { class: 'badge warn' }, ev.placements.length ? `falta${want - ev.placements.length > 1 ? 'm' : ''} ${want - ev.placements.length}` : 'a definir') : null,
-              null),
-            h('td', null, rulesBadge(ev.rules)),
-            h('td', null, h('div', { class: 'actions' },
-              btn('Excluir', () => deleteEvent(ev), 'sm danger'), btn('Editar', () => editEvent(ev), 'sm'))));
-          if (!problems.length) return row;
-          // Conflicts get a row of their own under the event, across the whole table.
-          return [row, h('tr', { class: 'issue-row' }, h('td', { colspan: 8 },
-            h('div', { class: 'issue-box', onclick: () => editEvent(ev), title: 'Abrir o evento' },
-              h('strong', null, plural(problems.reduce((k, i) => k + i.messages.length, 0), 'conflito', 'conflitos')),
-              h('ul', null, problems.flatMap(i => i.messages.map(m => h('li', null,
-                problems.length > 1 || !isOnceEv(ev) ? h('span', { class: 'when' }, placementText(sy, ev, { weekday: i.weekday, timeSlotId: i.timeSlotId }) + ': ') : null, m)))))))];
-        }))) : emptyState('Nenhum evento cadastrado. Eventos, como reuniões e assembleias, ocupam o horário dos professores, das turmas e do espaço.',
-          btn('+ Novo evento', () => editEvent(), 'primary')));
+    const problemsOf = ev => issues.filter(i => i.eventId === ev.id && !i.pending);
+    const missing = ev => (isOnceEv(ev) ? 1 : ev.perWeek) - ev.placements.length;
+    return listPage({
+      key: 'events', items: list, noun: ['evento', 'eventos'], addLabel: '+ Novo evento', onAdd: () => editEvent(),
+      empty: emptyState('Nenhum evento cadastrado. Eventos, como reuniões e assembleias, ocupam o horário dos professores, das turmas e do espaço.',
+        btn('+ Novo evento', () => editEvent(), 'primary')),
+      columns: ['Evento', 'Quando', 'Turmas', 'Professores', 'Espaço', 'Horário', 'Regras', ''],
+      text: ev => [ev.name, eventWhen(ev), ...ev.classIds.map(id => nameOf(data.classes, id)), ...ev.teacherIds.map(id => nameOf(data.teachers, id)),
+        ev.roomId ? nameOf(data.rooms, ev.roomId) : ''].join(' '),
+      filters: [
+        { key: 'when', label: 'Quando: todos', options: [{ value: 'weekly', label: 'Semanais' }, { value: 'once', label: 'Em data' }], test: (ev, v) => isOnceEv(ev) === (v === 'once') },
+        { key: 'class', label: 'Turma: todas', options: optionsOf(classesOf(sy)), test: (ev, v) => ev.classIds.includes(v) },
+        { key: 'status', label: 'Situação: todas', options: [{ value: 'conflict', label: 'Com conflito' }, { value: 'pending', label: 'Horário a definir' }, { value: 'ok', label: 'Sem pendência' }],
+          test: (ev, v) => v === 'conflict' ? problemsOf(ev).length > 0 : v === 'pending' ? missing(ev) > 0 : !problemsOf(ev).length && missing(ev) <= 0 },
+      ],
+      legend: [swatch('', 'conflito', 'lg-issue'), iconLegend(lockIcon(), 'horário fixado')],
+      row: ev => {
+        const lack = missing(ev);
+        const problems = problemsOf(ev);
+        const row = h('tr', { class: problems.length ? 'has-issue' : null },
+          h('td', null, eventTag(ev)),
+          h('td', { class: 'nw' }, eventWhen(ev), h('div', { class: 'muted small' }, plural(ev.duration, 'horário', 'horários') + (ev.duration > 1 ? ' seguidos' : ''))),
+          h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
+          h('td', null, ev.teacherIds.length ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
+          h('td', null, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
+          h('td', { class: 'nw' }, ev.placements.map(p => h('div', null, placementText(sy, ev, p), p.locked ? lockIcon() : null)),
+            lack > 0 ? h('span', { class: 'badge warn' }, ev.placements.length ? `falta${lack > 1 ? 'm' : ''} ${lack}` : 'a definir') : null),
+          h('td', null, rulesBadge(ev.rules)),
+          h('td', null, h('div', { class: 'actions' },
+            btn('Excluir', () => deleteEvent(ev), 'sm danger'), btn('Editar', () => editEvent(ev), 'sm'))));
+        if (!problems.length) return row;
+        // Conflicts get a row of their own under the event, across the whole table.
+        return [row, h('tr', { class: 'issue-row' }, h('td', { colspan: 8 },
+          h('div', { class: 'issue-box', onclick: () => editEvent(ev), title: 'Abrir o evento' },
+            h('strong', null, plural(problems.reduce((k, i) => k + i.messages.length, 0), 'conflito', 'conflitos')),
+            h('ul', null, problems.flatMap(i => i.messages.map(m => h('li', null,
+              problems.length > 1 || !isOnceEv(ev) ? h('span', { class: 'when' }, placementText(sy, ev, { weekday: i.weekday, timeSlotId: i.timeSlotId }) + ': ') : null, m)))))))];
+      },
+    });
   }
   function deleteEvent(ev) {
     if (!confirm(`Excluir o evento "${ev.name}"?`)) return;
@@ -3557,21 +3627,26 @@ const SAMPLE_DATA = {
     if (!sy) return needYear('Espaços');
     const list = roomsOf(sy);
     const weekSlots = weekCapacity(yearGrid(sy));
-    return h('section', null,
-      pageActions(btn('+ Novo espaço', () => editRoom(), 'primary')),
-      list.length ? h('table', { class: 'data' },
-        h('thead', null, h('tr', null, h('th', null, 'Espaço'), h('th', null, 'Matérias'), h('th', null, 'Ocupação semanal'), h('th', null, ''))),
-        h('tbody', null, list.map(r => {
-          const subjects = subjectsOf(sy).filter(s => s.roomId === r.id);
-          const used = roomUsage(sy, r.id);
-          return h('tr', null,
-            h('td', null, h('strong', null, r.name)),
-            h('td', null, subjects.length ? subjects.map(s => subjectTag(s.id)) : h('span', { class: 'muted' }, 'nenhuma')),
-            h('td', null, `${used} de ${weekSlots} horários`),
-            h('td', null, h('div', { class: 'actions' },
-              btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'room'; ui.roomId = r.id; render(); }, 'sm'),
-              btn('Excluir', () => deleteRoom(r), 'sm danger'), btn('Editar', () => editRoom(r), 'sm'))));
-        }))) : emptyState('Nenhum espaço cadastrado. Cadastre espaços únicos, como quadra ou laboratório, e escolha o espaço no cadastro de cada matéria.', btn('+ Novo espaço', () => editRoom(), 'primary')));
+    const subjectsIn = r => subjectsOf(sy).filter(s => s.roomId === r.id);
+    return listPage({
+      key: 'rooms', items: list, noun: ['espaço', 'espaços'], addLabel: '+ Novo espaço', onAdd: () => editRoom(),
+      empty: emptyState('Nenhum espaço cadastrado. Cadastre espaços únicos, como quadra ou laboratório, e escolha o espaço no cadastro de cada matéria.', btn('+ Novo espaço', () => editRoom(), 'primary')),
+      columns: ['Espaço', 'Matérias', 'Ocupação semanal', ''],
+      text: r => [r.name, ...subjectsIn(r).map(s => s.name)].join(' '),
+      filters: [{ key: 'use', label: 'Uso: todos', options: [{ value: 'used', label: 'Com matérias' }, { value: 'free', label: 'Sem matérias' }],
+        test: (r, v) => (subjectsIn(r).length > 0) === (v === 'used') }],
+      legend: kindLegend(),
+      row: r => {
+        const subjects = subjectsIn(r);
+        return h('tr', null,
+          h('td', null, h('strong', null, r.name)),
+          h('td', null, subjects.length ? subjects.map(s => subjectTag(s.id)) : h('span', { class: 'muted' }, 'nenhuma')),
+          h('td', null, `${roomUsage(sy, r.id)} de ${weekSlots} horários`),
+          h('td', null, h('div', { class: 'actions' },
+            btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'room'; ui.roomId = r.id; render(); }, 'sm'),
+            btn('Excluir', () => deleteRoom(r), 'sm danger'), btn('Editar', () => editRoom(r), 'sm'))));
+      },
+    });
   }
   function editRoom(existing) {
     const sy = currentSchoolYear();
@@ -3604,24 +3679,28 @@ const SAMPLE_DATA = {
     const sy = currentSchoolYear();
     if (!sy) return needYear('Professores');
     const list = teachersOf(sy);
-    return h('section', null,
-      pageActions(
-        btn('+ Novo(a) professor(a)', () => editTeacher(), 'primary')),
-      list.length ? h('table', { class: 'data' },
-        h('thead', null, h('tr', null, h('th', null, 'Nome'), h('th', null, 'Matérias'), h('th', null, 'Turmas'), h('th', null, 'Carga máx./semana'),
-          h('th', null, 'Aulas alocadas'), h('th', null, 'Regras'), h('th', null, ''))),
-        h('tbody', null, list.map(t => h('tr', null,
-          h('td', null, h('strong', null, t.name)),
-          h('td', null, t.subjectIds.length ? t.subjectIds.map(subjectTag) : h('span', { class: 'badge warn' }, 'nenhuma')),
-          h('td', null, !t.classIds ? h('span', { class: 'muted' }, 'Todas') : t.classIds.length
-            ? t.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'badge warn' }, 'nenhuma')),
-          h('td', null, t.maxWeeklyLessons || '—'),
-          h('td', null, sy ? teacherLoad(t.id, sy.id) : '—'),
-          h('td', null, rulesBadge(t.rules)),
-          h('td', null, h('div', { class: 'actions' },
-            btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'teacher'; ui.teacherId = t.id; render(); }, 'sm'),
-            btn('Excluir', () => deleteTeacher(t), 'sm danger'), btn('Editar', () => editTeacher(t), 'sm'))))))) :
-        emptyState('Nenhum(a) professor(a) cadastrado(a).', btn('+ Novo(a) professor(a)', () => editTeacher(), 'primary')));
+    return listPage({
+      key: 'teachers', items: list, noun: ['professor(a)', 'professores'], addLabel: '+ Novo(a) professor(a)', onAdd: () => editTeacher(),
+      empty: emptyState('Nenhum(a) professor(a) cadastrado(a).', btn('+ Novo(a) professor(a)', () => editTeacher(), 'primary')),
+      columns: ['Nome', 'Matérias', 'Turmas', 'Carga máx./semana', 'Aulas alocadas', 'Regras', ''],
+      text: t => [t.name, ...t.subjectIds.map(id => nameOf(data.subjects, id)), ...(t.classIds || []).map(id => nameOf(data.classes, id))].join(' '),
+      filters: [
+        { key: 'subject', label: 'Matéria: todas', options: optionsOf(subjectsOf(sy).filter(s => !E.isGroupSubject(s))), test: (t, v) => t.subjectIds.includes(v) },
+        { key: 'class', label: 'Turma: todas', options: optionsOf(classesOf(sy)), test: (t, v) => E.teachesClass(t, v) },
+      ],
+      legend: kindLegend(),
+      row: t => h('tr', null,
+        h('td', null, h('strong', null, t.name)),
+        h('td', null, t.subjectIds.length ? t.subjectIds.map(subjectTag) : h('span', { class: 'badge warn' }, 'nenhuma')),
+        h('td', null, !t.classIds ? h('span', { class: 'muted' }, 'Todas') : t.classIds.length
+          ? t.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'badge warn' }, 'nenhuma')),
+        h('td', null, t.maxWeeklyLessons || '—'),
+        h('td', null, teacherLoad(t.id, sy.id)),
+        h('td', null, rulesBadge(t.rules)),
+        h('td', null, h('div', { class: 'actions' },
+          btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'teacher'; ui.teacherId = t.id; render(); }, 'sm'),
+          btn('Excluir', () => deleteTeacher(t), 'sm danger'), btn('Editar', () => editTeacher(t), 'sm')))),
+    });
   }
   function deleteTeacher(t) {
     const n = teacherLoad(t.id);
@@ -3667,27 +3746,34 @@ const SAMPLE_DATA = {
     if (!sy) return needYear('Turmas');
     const list = classesOf(sy);
     const multiCal = sy.calendars.length > 1;
-    return h('section', null,
-      pageActions(
-        btn('+ Nova turma', () => editClass(), 'primary')),
-      list.length ? h('table', { class: 'data' },
-        h('thead', null, h('tr', null, h('th', null, 'Turma'), h('th', null, 'Matérias'),
-          multiCal ? h('th', null, 'Calendário') : null, h('th', null, 'Aulas/semana'), h('th', null, 'Regras'), h('th', null, 'Grade'), h('th', null, ''))),
-        h('tbody', null, list.map(c => {
-          const need = c.requirements.reduce((n, r) => n + r.weeklyLessons, 0) + eventSlotsOf(sy, c.id);
-          const capacity = weekCapacity(calOfClass(sy, c.id));
-          const cal = calendarOf(sy.id, c.id);
-          return h('tr', null,
-            h('td', null, h('strong', null, c.name)),
-            h('td', null, c.requirements.map(r => subjectTag(r.subjectId))),
-            multiCal ? h('td', { class: 'nw' }, calOfClass(sy, c.id).name) : null,
-            h('td', null, h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok') }, `${need} / ${capacity} slots`)),
-            h('td', null, rulesBadge(c.rules)),
-            h('td', null, cal && cal.allocations.length ? h('span', { class: 'badge ok' }, plural(cal.allocations.length, 'aula', 'aulas')) : h('span', { class: 'muted' }, 'não gerado')),
-            h('td', null, h('div', { class: 'actions' },
-              cal ? btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'class'; ui.classId = c.id; render(); }, 'sm') : null,
-              btn('Excluir', () => deleteClass(c), 'sm danger'), btn('Editar', () => editClass(c), 'sm'))));
-        }))) : emptyState('Nenhuma turma cadastrada.', btn('+ Nova turma', () => editClass(), 'primary')));
+    const needOf = c => c.requirements.reduce((n, r) => n + r.weeklyLessons, 0) + eventSlotsOf(sy, c.id);
+    const hasGrid = c => { const cal = calendarOf(sy.id, c.id); return !!(cal && cal.allocations.length); };
+    return listPage({
+      key: 'classes', items: list, noun: ['turma', 'turmas'], addLabel: '+ Nova turma', onAdd: () => editClass(),
+      empty: emptyState('Nenhuma turma cadastrada.', btn('+ Nova turma', () => editClass(), 'primary')),
+      columns: ['Turma', 'Matérias', ...(multiCal ? ['Calendário'] : []), 'Aulas/semana', 'Regras', 'Grade', ''],
+      text: c => [c.name, calOfClass(sy, c.id).name, ...c.requirements.map(r => nameOf(data.subjects, r.subjectId))].join(' '),
+      filters: [
+        { key: 'calendar', label: 'Calendário: todos', options: optionsOf(sy.calendars), test: (c, v) => calOfClass(sy, c.id).id === v },
+        { key: 'grid', label: 'Grade: todas', options: [{ value: 'yes', label: 'Gerada' }, { value: 'no', label: 'Não gerada' }], test: (c, v) => hasGrid(c) === (v === 'yes') },
+      ],
+      legend: [...kindLegend(), swatch('#e7f5ea', 'aulas cabem na semana', 'lg-sep'), swatch('#fff1dc', 'aulas passam dos horários da semana')],
+      row: c => {
+        const need = needOf(c);
+        const capacity = weekCapacity(calOfClass(sy, c.id));
+        const cal = calendarOf(sy.id, c.id);
+        return h('tr', null,
+          h('td', null, h('strong', null, c.name)),
+          h('td', null, c.requirements.map(r => subjectTag(r.subjectId))),
+          multiCal ? h('td', { class: 'nw' }, calOfClass(sy, c.id).name) : null,
+          h('td', null, h('span', { class: 'badge ' + (need > capacity ? 'warn' : 'ok') }, `${need} / ${capacity} slots`)),
+          h('td', null, rulesBadge(c.rules)),
+          h('td', null, cal && cal.allocations.length ? h('span', { class: 'badge ok' }, plural(cal.allocations.length, 'aula', 'aulas')) : h('span', { class: 'muted' }, 'não gerado')),
+          h('td', null, h('div', { class: 'actions' },
+            cal ? btn('Grade', () => { ui.tab = 'calendars'; ui.calView = 'class'; ui.classId = c.id; render(); }, 'sm') : null,
+            btn('Excluir', () => deleteClass(c), 'sm danger'), btn('Editar', () => editClass(c), 'sm'))));
+      },
+    });
   }
   function deleteClass(c) {
     if (!confirm(`Excluir a turma "${c.name}" e sua grade semanal?`)) return;
