@@ -221,7 +221,6 @@
   .chip:hover { border-color: var(--eleva-peach); }
   .chip.on { background: var(--eleva-orange); border-color: var(--eleva-orange); color: #fff; }
   .tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 10px; font-size: 12px; background: #f1f1f7; margin: 1px 3px 1px 0; }
-  .tag.plain { white-space: nowrap; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .badge { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f1f1f7; color: var(--muted); letter-spacing: .02em; }
   table.data td:first-child, table.data td.nw { white-space: nowrap; }
@@ -2482,7 +2481,6 @@ const SAMPLE_DATA = {
   const formPanel = (title, aside, ...children) => h('section', { class: 'form-panel' },
     h('div', { class: 'form-panel-head' }, h('h3', null, title), aside), ...children);
   // Pill of an entity without a color of its own (class, teacher, room).
-  const plainTag = (name, title) => h('span', { class: 'tag plain', title }, name);
   function eventTag(ev) {
     return h('span', { class: 'tag' }, h('span', { class: 'dot', style: { background: ev.color } }), ev.name);
   }
@@ -3150,6 +3148,8 @@ const SAMPLE_DATA = {
       h('strong', null, o.ev.name), h('span', null, room ? h('span', null, line2, h('span', { class: 'room-line' }, room.name)) : line2));
   }
 
+  // A name in a comma-separated list never breaks across lines.
+  const keepWhole = name => name.replace(/ /g, '\u00a0');
   function viewEvents() {
     const sy = currentSchoolYear();
     if (!sy) return needYear('Eventos');
@@ -3166,9 +3166,9 @@ const SAMPLE_DATA = {
           return h('tr', null,
             h('td', null, eventTag(ev)),
             h('td', { class: 'nw' }, eventWhen(ev), h('div', { class: 'muted small' }, plural(ev.duration, 'horário', 'horários') + (ev.duration > 1 ? ' seguidos' : ''))),
-            h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().map(n => plainTag(n)) : h('span', { class: 'muted' }, '—')),
-            h('td', null, ev.teacherIds.length ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().map(n => plainTag(n)) : h('span', { class: 'muted' }, '—')),
-            h('td', null, ev.roomId ? plainTag(nameOf(data.rooms, ev.roomId)) : h('span', { class: 'muted' }, '—')),
+            h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
+            h('td', null, ev.teacherIds.length ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
+            h('td', null, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
             h('td', { class: 'nw' }, ev.placements.map(p => h('div', null, placementText(sy, ev, p), p.locked ? lockIcon() : null)),
               ev.placements.length < want ? h('span', { class: 'badge warn' }, ev.placements.length ? `falta${want - ev.placements.length > 1 ? 'm' : ''} ${want - ev.placements.length}` : 'a definir') : null,
               bad ? h('span', { class: 'badge hard', style: { marginLeft: '4px' } }, 'conflito') : null),
@@ -3332,7 +3332,7 @@ const SAMPLE_DATA = {
           h('td', null, h('strong', null, t.name)),
           h('td', null, t.subjectIds.length ? t.subjectIds.map(subjectTag) : h('span', { class: 'badge warn' }, 'nenhuma')),
           h('td', null, !t.classIds ? h('span', { class: 'muted' }, 'Todas') : t.classIds.length
-            ? t.classIds.map(id => nameOf(data.classes, id)).sort().join(', ') : h('span', { class: 'badge warn' }, 'nenhuma')),
+            ? t.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'badge warn' }, 'nenhuma')),
           h('td', null, t.maxWeeklyLessons || '—'),
           h('td', null, sy ? teacherLoad(t.id, sy.id) : '—'),
           h('td', null, rulesBadge(t.rules)),
