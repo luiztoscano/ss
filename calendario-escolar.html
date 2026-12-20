@@ -221,6 +221,7 @@
   .chip:hover { border-color: var(--eleva-peach); }
   .chip.on { background: var(--eleva-orange); border-color: var(--eleva-orange); color: #fff; }
   .tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 10px; font-size: 12px; background: #f1f1f7; margin: 1px 3px 1px 0; }
+  .tag.plain { white-space: nowrap; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .badge { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f1f1f7; color: var(--muted); letter-spacing: .02em; }
   table.data td:first-child, table.data td.nw { white-space: nowrap; }
@@ -328,6 +329,16 @@
   .ev-kind .field { margin-bottom: 0; }
   .field-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 6px; }
   .field-head label { font-weight: 600; font-size: 13px; }
+  .form-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: #fcfcfe; margin-top: 10px; }
+  .form-panel:first-child { margin-top: 0; }
+  .form-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .form-panel-head h3 { margin: 0; }
+  .form-panel .field-head:first-of-type { margin-top: 4px; }
+  .form-panel .field { margin-bottom: 0; }
+  .form-panel input[type=color] { height: 38px; width: 46px; padding: 3px; }
+  .ev-places { margin-top: 12px; }
+  .ev-places:empty { display: none; }
+  .ev-place { background: #fff; }
   .ev-place { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
   .ev-problems { margin: 6px 0 0; padding-left: 18px; color: #9f1d1d; font-size: 12.5px; }
   .muted.small, .small { font-size: 12px; }
@@ -2408,6 +2419,11 @@ const SAMPLE_DATA = {
       class: 'chip' + (selected.includes(o.value) ? ' on' : ''), onclick: () => onToggle(o.value),
     }, o.color ? h('span', { class: 'dot', style: { background: o.color, marginRight: '5px' } }) : null, o.label)));
   }
+  // A titled sub-panel that groups related fields of a form.
+  const formPanel = (title, aside, ...children) => h('section', { class: 'form-panel' },
+    h('div', { class: 'form-panel-head' }, h('h3', null, title), aside), ...children);
+  // Pill of an entity without a color of its own (class, teacher, room).
+  const plainTag = (name, title) => h('span', { class: 'tag plain', title }, name);
   function eventTag(ev) {
     return h('span', { class: 'tag' }, h('span', { class: 'dot', style: { background: ev.color } }), ev.name);
   }
@@ -3092,11 +3108,9 @@ const SAMPLE_DATA = {
           return h('tr', null,
             h('td', null, eventTag(ev)),
             h('td', { class: 'nw' }, eventWhen(ev), h('div', { class: 'muted small' }, plural(ev.duration, 'horário', 'horários') + (ev.duration > 1 ? ' seguidos' : ''))),
-            h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().join(', ') : h('span', { class: 'muted' }, '—')),
-            h('td', null, ev.teacherIds.length ? h('span', { title: ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().join(', ') },
-              ev.teacherIds.length <= 3 ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().join(', ') : plural(ev.teacherIds.length, 'professor(a)', 'professores'))
-              : h('span', { class: 'muted' }, '—')),
-            h('td', { class: 'nw' }, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
+            h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().map(n => plainTag(n)) : h('span', { class: 'muted' }, '—')),
+            h('td', null, ev.teacherIds.length ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().map(n => plainTag(n)) : h('span', { class: 'muted' }, '—')),
+            h('td', null, ev.roomId ? plainTag(nameOf(data.rooms, ev.roomId)) : h('span', { class: 'muted' }, '—')),
             h('td', { class: 'nw' }, ev.placements.map(p => h('div', null, placementText(sy, ev, p), p.locked ? lockIcon() : null)),
               ev.placements.length < want ? h('span', { class: 'badge warn' }, ev.placements.length ? `falta${want - ev.placements.length > 1 ? 'm' : ''} ${want - ev.placements.length}` : 'a definir') : null,
               bad ? h('span', { class: 'badge hard', style: { marginLeft: '4px' } }, 'conflito') : null),
@@ -3144,36 +3158,37 @@ const SAMPLE_DATA = {
       body: () => {
         const cal = calOf();
         return h('div', null,
-          h('div', { class: 'row', style: { alignItems: 'flex-end' } },
-            h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Reunião pedagógica', style: { width: '100%' } }))),
-            field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } }))),
-          h('div', { class: 'row ev-kind', style: { alignItems: 'flex-end', gap: '14px' } },
-            field('Repetição', h('div', { class: 'seg' },
-              h('button', { class: !isOnceEv(d) ? 'on' : '', onclick: () => { if (isOnceEv(d)) { d.recurrence = 'weekly'; d.placements = []; renderModals(); } } }, 'Toda semana'),
-              h('button', { class: isOnceEv(d) ? 'on' : '', onclick: () => { if (!isOnceEv(d)) { d.recurrence = 'once'; d.placements = []; renderModals(); } } }, 'Data única'))),
-            isOnceEv(d)
-              ? field('Data', h('input', { type: 'date', value: d.date, min: sy.startDate, max: sy.endDate, onchange: e => { d.date = e.target.value; renderModals(); } }))
-              : field('Vezes por semana', h('input', { type: 'number', min: 1, max: 10, value: d.perWeek, style: { width: '90px' },
-                onchange: e => { d.perWeek = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
-            field('Duração (horários seguidos)', h('input', { type: 'number', min: 1, max: 6, value: d.duration, style: { width: '90px' },
-              onchange: e => { d.duration = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
-            sy.calendars.length > 1 ? field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), d.calendarId, v => { d.calendarId = v; d.placements = []; renderModals(); })) : null,
-            field('Espaço', selectEl([{ value: '', label: 'Nenhum' }, ...roomsOf(sy).map(r => ({ value: r.id, label: r.name }))], d.roomId || '', v => { d.roomId = v || null; renderModals(); }))),
-          h('div', { class: 'field-head' }, h('label', null, 'Turmas'), classes.length ? allOrNone(classes, d.classIds) : null),
-          classes.length ? chips(classes.map(c => ({ value: c.id, label: c.name })), d.classIds, v => { toggleIn(d.classIds, v); renderModals(); }) : h('p', { class: 'muted' }, 'Nenhuma turma no ano letivo.'),
-          h('div', { class: 'field-head' }, h('label', null, 'Professores'), teachers.length ? allOrNone(teachers, d.teacherIds) : null),
-          teachers.length ? chips(teachers.map(t => ({ value: t.id, label: t.name })), d.teacherIds, v => { toggleIn(d.teacherIds, v); renderModals(); }) : h('p', { class: 'muted' }, 'Nenhum(a) professor(a) no ano letivo.'),
-          h('div', { class: 'field-head', style: { marginTop: '16px' } }, h('h3', { style: { margin: 0 } }, isOnceEv(d) ? 'Horário' : 'Horários na semana'),
-            h('span', { class: 'muted small' }, `${d.placements.length} de ${want()}`)),
-          d.placements.map(placementRow),
-          d.placements.length < want() ? h('div', { class: 'row', style: { marginTop: '6px' } },
-            btn('+ Horário', () => {
-              const free = E.lessonSlots(cal.timeSlots).find(t => (E.eventTimes(sy, d, t.id) || {}).fits);
-              if (!free) return toast('Nenhum horário comporta a duração do evento.', 'error');
-              d.placements.push(isOnceEv(d) ? { timeSlotId: free.id, locked: true } : { weekday: cal.weekdays[0], timeSlotId: free.id, locked: true });
-              renderModals();
-            }, 'sm'),
-            h('span', { class: 'muted small' }, d.placements.length ? 'Os horários que faltam são escolhidos ao gerar todas as turmas.' : 'Sem horário, o gerador escolhe ao gerar todas as turmas.')) : null,
+          formPanel('Evento', null,
+            h('div', { class: 'row', style: { alignItems: 'flex-end', gap: '14px' } },
+              h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Reunião pedagógica', style: { width: '100%' } }))),
+              field('Espaço', selectEl([{ value: '', label: 'Nenhum' }, ...roomsOf(sy).map(r => ({ value: r.id, label: r.name }))], d.roomId || '', v => { d.roomId = v || null; renderModals(); })),
+              field('Cor', h('input', { type: 'color', value: d.color, oninput: e => { d.color = e.target.value; } })))),
+          formPanel('Participantes', null,
+            h('div', { class: 'field-head' }, h('label', null, 'Turmas'), classes.length ? allOrNone(classes, d.classIds) : null),
+            classes.length ? chips(classes.map(c => ({ value: c.id, label: c.name })), d.classIds, v => { toggleIn(d.classIds, v); renderModals(); }) : h('p', { class: 'muted' }, 'Nenhuma turma no ano letivo.'),
+            h('div', { class: 'field-head' }, h('label', null, 'Professores'), teachers.length ? allOrNone(teachers, d.teacherIds) : null),
+            teachers.length ? chips(teachers.map(t => ({ value: t.id, label: t.name })), d.teacherIds, v => { toggleIn(d.teacherIds, v); renderModals(); }) : h('p', { class: 'muted' }, 'Nenhum(a) professor(a) no ano letivo.')),
+          formPanel('Quando', h('span', { class: 'muted small' }, `${d.placements.length} de ${plural(want(), 'horário definido', 'horários definidos')}`),
+            h('div', { class: 'row ev-kind', style: { alignItems: 'flex-end', gap: '14px' } },
+              field('Repetição', h('div', { class: 'seg' },
+                h('button', { class: !isOnceEv(d) ? 'on' : '', onclick: () => { if (isOnceEv(d)) { d.recurrence = 'weekly'; d.placements = []; renderModals(); } } }, 'Toda semana'),
+                h('button', { class: isOnceEv(d) ? 'on' : '', onclick: () => { if (!isOnceEv(d)) { d.recurrence = 'once'; d.placements = []; renderModals(); } } }, 'Data única'))),
+              isOnceEv(d)
+                ? field('Data', h('input', { type: 'date', value: d.date, min: sy.startDate, max: sy.endDate, onchange: e => { d.date = e.target.value; renderModals(); } }))
+                : field('Vezes por semana', h('input', { type: 'number', min: 1, max: 10, value: d.perWeek, style: { width: '90px' },
+                  onchange: e => { d.perWeek = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
+              field('Duração (horários seguidos)', h('input', { type: 'number', min: 1, max: 6, value: d.duration, style: { width: '90px' },
+                onchange: e => { d.duration = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
+              sy.calendars.length > 1 ? field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), d.calendarId, v => { d.calendarId = v; d.placements = []; renderModals(); })) : null),
+            h('div', { class: 'ev-places' }, d.placements.map(placementRow)),
+            d.placements.length < want() ? h('div', { class: 'row', style: { marginTop: '6px' } },
+              btn('+ Horário', () => {
+                const free = E.lessonSlots(cal.timeSlots).find(t => (E.eventTimes(sy, d, t.id) || {}).fits);
+                if (!free) return toast('Nenhum horário comporta a duração do evento.', 'error');
+                d.placements.push(isOnceEv(d) ? { timeSlotId: free.id, locked: true } : { weekday: cal.weekdays[0], timeSlotId: free.id, locked: true });
+                renderModals();
+              }, 'sm'),
+              h('span', { class: 'muted small' }, d.placements.length ? 'Os horários que faltam são escolhidos ao gerar todas as turmas.' : 'Sem horário, o gerador escolhe ao gerar todas as turmas.')) : null),
           rulesEditor(d.rules, 'event'));
       },
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
