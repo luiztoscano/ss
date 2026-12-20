@@ -10,17 +10,13 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 2. Em **Configurações › Importar**, importe `exemplo-dados.json`, escolhendo o arquivo ou colando o conteúdo (ou use *Carregar dados de exemplo* em *Configurações › Manutenção*).
 3. Escolha o ano letivo no **seletor do cabeçalho**. Ele vale para todas as telas. Depois cadastre ou ajuste **Espaços**, **Matérias**, **Turmas**, **Professores** e **Eventos** desse ano, nessa ordem. No cadastro do professor você indica as matérias e as turmas em que ele pode lecionar (*Todas as turmas*, ou só as marcadas). O gerador só usa o professor nessas turmas, inclusive dentro de uma agrupadora. Uma aula colocada à mão fora delas aparece como conflito.
 
-   As cinco telas têm o mesmo formato. A tabela ocupa a altura da janela e rola por dentro, com o cabeçalho fixo. Acima dela ficam a **pesquisa** (ignora acentos e busca também nas colunas: matérias, professores, turmas, espaço) e os filtros da tela:
+   As cinco telas têm o mesmo formato. A tabela ocupa a altura da janela e rola por dentro, com o cabeçalho fixo. Acima dela fica a **pesquisa**, que ignora acentos e busca também nas matérias, professores, turmas e espaço de cada linha.
 
-   | Tela | Filtros |
-   | --- | --- |
-   | Espaços | Uso |
-   | Matérias | Tipo, Espaço |
-   | Turmas | Calendário, Grade |
-   | Professores | Matéria, Turma |
-   | Eventos | Quando, Turma, Situação |
+   - **Ordenar:** clique no título da coluna (crescente, decrescente, sem ordem).
+   - **Filtrar:** o funil ao lado do título abre os valores existentes na coluna. Marque um ou mais; o funil ativo fica laranja e *Limpar filtros* desfaz a pesquisa e todos os filtros.
+   - **Paginar:** o rodapé tem a contagem (ex.: "1–10 de 16 professores"), *Por página* (10, 25, 50, 100) e as setas de página. A legenda fica à esquerda: cores das matérias normais, eletivas e agrupadoras, e os símbolos da tela.
 
-   Os filtros ativos ficam destacados; *Limpar* desfaz todos de uma vez. O rodapé da tabela tem a legenda à esquerda (cores das matérias normais, eletivas e agrupadoras, e os símbolos da tela) e a contagem à direita (ex.: "6 de 17 matérias").
+   O título de cada coluna mostra, ao passar o mouse, a descrição completa (ex.: *Aulas/sem.*: aulas por semana somando todas as turmas).
 
    Matérias, professores e turmas pertencem a um ano letivo. A tela **Anos letivos** mostra todos os anos. Clicar num card passa a usar aquele ano em todas as telas. *Novo ano letivo* começa vazio. **Duplicar** cria o ano seguinte a partir de um existente, com as datas avançadas um ano, e deixa escolher o que copiar: dias e horários, feriados e recessos, espaços físicos, matérias, professores, turmas, regras e grades semanais (todos marcados por padrão). A cópia é independente: mudar um ano não altera o outro. Excluir um ano exclui também o cadastro e os calendários dele.
 4. Em **Grade**, use o menu **Gerar** (à direita do cabeçalho): *Gerar esta turma*, *Gerar todas as turmas* e a opção *Manter aulas fixadas*. Ao lado ficam **Desfazer** e o menu **Grade** da turma em foco (*Fixar todas as aulas*, *Desafixar todas as aulas*, *Limpar grade*). O menu **Exportar** salva a grade em foco (turma, professor, matéria ou espaço) em JSON, com as aulas e os eventos semanais, ou a imprime: só a grade, numa página A4 inteira em paisagem. Ajuste à mão quando precisar:

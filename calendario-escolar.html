@@ -239,6 +239,22 @@
   .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 14px; border-top: 1px solid var(--border); background: #fbfbfe; font-size: 12px; color: var(--muted); }
   .list-foot .legend { margin: 0; }
   .legend .lg-sep { margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--border); }
+  .list-meta { display: flex; align-items: center; gap: 14px; }
+  .list-pager { display: flex; align-items: center; gap: 10px; }
+  .pager-size { display: inline-flex; align-items: center; gap: 6px; } .list-pager select { font-size: 12px; padding: 3px 6px; }
+  .pager-nav { display: inline-flex; align-items: center; gap: 6px; }
+  .pager-nav .btn { min-width: 28px; padding: 2px 8px; font-size: 14px; line-height: 1.2; }
+  .th-in { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  .th-arrow { font-size: 8px; opacity: 0; } th.sortable:hover .th-arrow { opacity: .35; } th.sorted .th-arrow { opacity: 1; color: var(--eleva-orange-dark); }
+  .th-filter { background: none; border: 0; padding: 2px; width: 18px; height: 18px; border-radius: 4px; cursor: pointer; color: #b9b6c9; display: inline-flex; }
+  .th-filter svg { width: 12px; height: 12px; margin: auto; } .th-filter:hover { color: var(--muted); background: #eeedf5; }
+  .th-filter.on { color: #fff; background: var(--eleva-orange); }
+  .list-popover { position: fixed; z-index: 60; min-width: 200px; max-width: 300px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(20,18,40,.16); padding: 8px 0; }
+  .list-popover .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 12px 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .list-popover .pop-list { max-height: 300px; overflow: auto; padding: 6px 0; }
+  .list-popover .pop-opt { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .list-popover .pop-opt:hover { background: #f6f5fb; }
   table.data tr.list-none td { text-align: center; color: var(--muted); padding: 32px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .badge { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f1f1f7; color: var(--muted); letter-spacing: .02em; }
@@ -2724,41 +2740,109 @@ const SAMPLE_DATA = {
       h('span', { class: 'brand-word' }, h('span', { class: 'light' }, 'ESCOLA'), h('span', { class: 'bold' }, 'Eleva')));
   }
   // List screens (Espaços, Matérias, Turmas, Professores, Eventos) share one layout: a toolbar with the text
-  // search, the filters of the screen and the "new" button; the table filling the window (it scrolls inside,
-  // under a fixed header); a footer with the legend on the left and the count on the right.
-  // Searching and filtering redraw only the rows, so the search box keeps the focus.
+  // search and the "new" button; the table filling the window (it scrolls inside, under a fixed header); a footer
+  // with the legend on the left and the count and pages on the right.
+  // A column may have `sort: item => value` (click the title: ascending, descending, off) and
+  // `filter: item => [[value, label], …]` (the funnel opens the values found in the list; an item passes when it
+  // has one of the checked values). Searching, sorting, filtering and paging redraw only the table, so the search
+  // box keeps the focus. The state of each list lives in ui.listFilters[key] while the page is open.
   const plainText = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const PAGE_SIZES = [10, 25, 50, 100];
+  const FUNNEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h17l-6.5 7.6V19l-4 1.8v-8.2z" fill="currentColor"/></svg>';
+  const byValue = (a, b) => typeof a === 'number' && typeof b === 'number' ? a - b
+    : String(a ?? '').localeCompare(String(b ?? ''), 'pt', { numeric: true, sensitivity: 'base' });
+  let listPopover = null;
+  function closeListPopover() { if (listPopover) { listPopover.remove(); listPopover = null; } }
+  document.addEventListener('mousedown', e => { if (listPopover && !listPopover.contains(e.target) && !e.target.closest('.th-filter')) closeListPopover(); });
+  window.addEventListener('resize', closeListPopover);
   function listPage(o) {
+    closeListPopover();
     if (!o.items.length) return h('section', null, o.empty);
-    const st = ui.listFilters[o.key] || (ui.listFilters[o.key] = { q: '' });
-    const filters = o.filters.filter(f => f.options.length > 1);
-    const tbody = h('tbody', null), count = h('span', { class: 'list-count' });
-    const search = h('input', { type: 'search', class: 'list-search', placeholder: 'Pesquisar…', value: st.q, oninput: e => { st.q = e.target.value; refresh(); } });
-    const selects = filters.map(f => selectEl([{ value: '', label: f.label }, ...f.options], st[f.key] || '', v => { st[f.key] = v; refresh(); }, { title: f.label }));
-    const clear = h('button', { class: 'link-btn', onclick: () => {
-      st.q = ''; search.value = ''; filters.forEach((f, i) => { st[f.key] = ''; selects[i].value = ''; }); refresh(); } }, 'Limpar');
+    const st = ui.listFilters[o.key] || (ui.listFilters[o.key] = { q: '', cols: {}, sort: null, page: 0 });
+    const columns = o.columns.filter(c => c != null).map((c, i) => ({ id: 'c' + i, ...(typeof c === 'string' ? { label: c } : c) }));
+    const colFilters = () => columns.filter(c => c.filter && (st.cols[c.id] || []).length);
+    const tbody = h('tbody', null), count = h('span', { class: 'list-count' }), pager = h('span', { class: 'list-pager' });
+    const head = h('tr', null);
+    const search = h('input', { type: 'search', class: 'list-search', placeholder: 'Pesquisar…', value: st.q, oninput: e => { st.q = e.target.value; st.page = 0; refresh(); } });
+    const clear = h('button', { class: 'link-btn', onclick: () => { st.q = ''; search.value = ''; st.cols = {}; st.page = 0; closeListPopover(); refresh(); } }, 'Limpar filtros');
+    const optionsOf = c => {
+      const seen = new Map();
+      o.items.forEach(it => c.filter(it).forEach(([v, label]) => { if (!seen.has(v)) seen.set(v, label); }));
+      const opts = [...seen].map(([value, label]) => ({ value, label }));
+      return c.filterOrder ? opts : opts.sort((x, y) => byValue(x.label, y.label));
+    };
+    function openFilter(c, anchor) {
+      if (listPopover && listPopover.dataset.col === c.id) return closeListPopover();
+      closeListPopover();
+      const picked = new Set(st.cols[c.id] || []);
+      const apply = () => { st.cols[c.id] = [...picked]; st.page = 0; refresh(); };
+      const opts = optionsOf(c);
+      const boxes = opts.map(op => h('label', { class: 'pop-opt' },
+        h('input', { type: 'checkbox', checked: picked.has(op.value), onchange: e => { e.target.checked ? picked.add(op.value) : picked.delete(op.value); apply(); } }), op.label));
+      listPopover = h('div', { class: 'list-popover', 'data-col': c.id },
+        h('div', { class: 'pop-head' }, h('strong', null, c.title || c.label),
+          h('button', { class: 'link-btn', onclick: () => { picked.clear(); boxes.forEach(b => { b.firstChild.checked = false; }); apply(); } }, 'Limpar')),
+        h('div', { class: 'pop-list' }, boxes));
+      document.body.append(listPopover);
+      const r = anchor.getBoundingClientRect();
+      listPopover.style.top = `${r.bottom + 6}px`;
+      listPopover.style.left = `${Math.max(8, Math.min(r.left - 8, window.innerWidth - listPopover.offsetWidth - 8))}px`;
+    }
+    function header() {
+      head.replaceChildren(...columns.map(c => {
+        const sorted = st.sort && st.sort.col === c.id ? st.sort.dir : 0;
+        const active = (st.cols[c.id] || []).length > 0;
+        return h('th', { class: (c.sort ? 'sortable' : '') + (sorted ? ' sorted' : ''), title: c.title || null },
+          h('span', { class: 'th-in' },
+            c.sort ? h('button', { class: 'th-sort', onclick: () => {
+              st.sort = !sorted ? { col: c.id, dir: 1 } : sorted === 1 ? { col: c.id, dir: -1 } : null; refresh(); } },
+              c.label, h('span', { class: 'th-arrow' }, sorted === 1 ? '▲' : sorted === -1 ? '▼' : '▲')) : c.label,
+            c.filter ? h('button', { class: 'th-filter' + (active ? ' on' : ''), title: `Filtrar por ${(c.title || c.label).toLowerCase()}`,
+              onclick: e => openFilter(c, e.currentTarget) }) : null));
+      }));
+      head.querySelectorAll('.th-filter').forEach(b => { b.innerHTML = FUNNEL_SVG; });
+    }
     function refresh() {
       const words = plainText(st.q).split(/\s+/).filter(Boolean);
-      const shown = o.items.filter(it => words.every(w => plainText(o.text(it)).includes(w)) && filters.every(f => !st[f.key] || f.test(it, st[f.key])));
-      tbody.replaceChildren(...(shown.length ? shown.flatMap(it => [].concat(o.row(it)))
-        : [h('tr', { class: 'list-none' }, h('td', { colspan: o.columns.length }, 'Nenhum resultado para a pesquisa e os filtros.'))]));
+      const active = colFilters();
+      let shown = o.items.filter(it => words.every(w => plainText(o.text(it)).includes(w))
+        && active.every(c => { const want = st.cols[c.id]; return c.filter(it).some(([v]) => want.includes(v)); }));
+      const sortCol = st.sort && columns.find(c => c.id === st.sort.col);
+      if (sortCol) shown = shown.map((it, i) => [it, sortCol.sort(it), i])
+        .sort((x, y) => (byValue(x[1], y[1]) * st.sort.dir) || x[2] - y[2]).map(x => x[0]);
+      const size = ui.listPageSize || 25, pages = Math.max(1, Math.ceil(shown.length / size));
+      st.page = Math.min(st.page, pages - 1);
+      const from = st.page * size, slice = shown.slice(from, from + size);
+      header();
+      tbody.replaceChildren(...(slice.length ? slice.flatMap(it => [].concat(o.row(it)))
+        : [h('tr', { class: 'list-none' }, h('td', { colspan: columns.length }, 'Nenhum resultado para a pesquisa e os filtros.'))]));
       const all = plural(o.items.length, o.noun[0], o.noun[1]);
-      count.textContent = shown.length === o.items.length ? all : `${shown.length} de ${all}`;
-      clear.hidden = !(st.q || filters.some(f => st[f.key]));
+      const range = shown.length > size ? `${from + 1}–${from + slice.length} de ` : '';
+      count.textContent = shown.length === o.items.length ? range + all : `${range}${shown.length} (de ${all})`;
+      const go = p => () => { st.page = p; refresh(); tbody.closest('.list-scroll').scrollTop = 0; };
+      pager.replaceChildren(...(o.items.length > PAGE_SIZES[0] ? [
+        h('label', { class: 'pager-size' }, 'Por página', selectEl(PAGE_SIZES.map(n => ({ value: n, label: String(n) })), size, v => { ui.listPageSize = +v; st.page = 0; refresh(); })),
+        pages > 1 ? h('span', { class: 'pager-nav' },
+          h('button', { class: 'btn sm', disabled: st.page === 0, onclick: go(st.page - 1), title: 'Página anterior' }, '‹'),
+          h('span', null, `${st.page + 1} / ${pages}`),
+          h('button', { class: 'btn sm', disabled: st.page >= pages - 1, onclick: go(st.page + 1), title: 'Próxima página' }, '›')) : ''] : []));
       search.classList.toggle('on', !!st.q);
-      selects.forEach((el, i) => el.classList.toggle('on', !!st[filters[i].key]));
+      clear.hidden = !(st.q || active.length);
     }
     refresh();
     return h('section', { class: 'list-page' },
-      h('div', { class: 'cal-toolbar card list-toolbar' }, search, selects, clear, h('span', { class: 'spacer' }), btn(o.addLabel, o.onAdd, 'primary')),
+      h('div', { class: 'cal-toolbar card list-toolbar' }, search, clear, h('span', { class: 'spacer' }), btn(o.addLabel, o.onAdd, 'primary')),
       h('div', { class: 'card list-card' },
-        h('div', { class: 'list-scroll' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, o.columns.map(c => h('th', null, c)))), tbody)),
-        h('div', { class: 'list-foot' }, o.legend && o.legend.length ? h('div', { class: 'legend' }, o.legend) : h('span', null), count)));
+        h('div', { class: 'list-scroll', onscroll: closeListPopover }, h('table', { class: 'data' }, h('thead', null, head), tbody)),
+        h('div', { class: 'list-foot' }, o.legend && o.legend.length ? h('div', { class: 'legend' }, o.legend) : h('span', null),
+          h('span', { class: 'list-meta' }, count, pager))));
   }
   // Legend items, the same in every screen: a color swatch (as in the Calendário), or an icon.
   const swatch = (color, text, cls = '') => h('span', { class: cls, style: { '--c': color } }, text);
   const iconLegend = (icon, text) => h('span', { class: 'lg-icon' }, icon, text);
-  const optionsOf = list => list.map(x => ({ value: x.id, label: x.name }));
+  // Column filter values: [value, label] pairs; a missing value becomes the "(nenhum)" choice.
+  const NONE = ['-', '(nenhum)'];
+  const pairsOf = (ids, coll) => ids.length ? ids.map(id => [id, nameOf(coll, id)]) : [NONE];
   // Subject pills are colored by kind on every screen, so every list with pills carries this legend.
   const kindLegend = () => [swatch('#f1f1f7', 'normal'), swatch('#d2efdf', 'eletiva'), swatch('#ded6fa', 'agrupadora')];
   function emptyState(msg, ...actions) { return h('div', { class: 'card empty' }, h('p', null, msg), h('div', { class: 'row', style: { justifyContent: 'center' } }, actions)); }
@@ -3312,19 +3396,23 @@ const SAMPLE_DATA = {
     if (!sy) return needYear('Matérias');
     const list = subjectsOf(sy);
     const teachersOfSubject = s => teachersOf(sy).filter(t => t.subjectIds.includes(s.id));
+    const demandOf = s => classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
     return listPage({
       key: 'subjects', items: list, noun: ['matéria', 'matérias'], addLabel: '+ Nova matéria', onAdd: () => editSubject(),
       empty: emptyState('Nenhuma matéria cadastrada.', btn('+ Nova matéria', () => editSubject(), 'primary')),
-      columns: ['Matéria', 'Espaço', 'Matérias agrupadas', 'Professores habilitados', 'Aulas/semana (todas as turmas)', 'Regras', ''],
+      columns: [
+        { label: 'Matéria', sort: s => s.name, filter: s => [SUBJECT_KINDS.find(([k]) => k === kindOf(s))], filterOrder: true, title: 'Matéria (filtro por tipo)' },
+        { label: 'Espaço', sort: s => (roomOfSubject(s.id) || {}).name || '', filter: s => s.roomId ? [[s.roomId, nameOf(data.rooms, s.roomId)]] : [NONE] },
+        { label: 'Agrupa', title: 'Matérias da agrupadora', filter: s => E.isGroupSubject(s) ? pairsOf(s.group.subjectIds, data.subjects) : [NONE] },
+        { label: 'Professores', title: 'Professores habilitados', filter: s => pairsOf(teachersOfSubject(s).map(t => t.id), data.teachers) },
+        { label: 'Aulas/sem.', title: 'Aulas por semana, somando todas as turmas', sort: s => demandOf(s) },
+        { label: 'Regras', sort: s => s.rules.length },
+        ''],
       text: s => [s.name, (roomOfSubject(s.id) || {}).name, ...(s.group ? s.group.subjectIds.map(id => nameOf(data.subjects, id)) : []), ...teachersOfSubject(s).map(t => t.name)].join(' '),
-      filters: [
-        { key: 'kind', label: 'Tipo: todos', options: SUBJECT_KINDS.map(([k, label]) => ({ value: k, label })), test: (s, v) => kindOf(s) === v },
-        { key: 'room', label: 'Espaço: todos', options: [{ value: '-', label: 'Sem espaço' }, ...optionsOf(roomsOf(sy))], test: (s, v) => (s.roomId || '-') === v },
-      ],
       legend: kindLegend(),
       row: s => {
         const teachers = teachersOfSubject(s);
-        const demand = classesOf(sy).reduce((n, c) => n + c.requirements.filter(r => r.subjectId === s.id).reduce((m, r) => m + r.weeklyLessons, 0), 0);
+        const demand = demandOf(s);
         const group = E.isGroupSubject(s);
         return h('tr', null,
           h('td', null, subjectTag(s.id)),
@@ -3482,15 +3570,17 @@ const SAMPLE_DATA = {
       key: 'events', items: list, noun: ['evento', 'eventos'], addLabel: '+ Novo evento', onAdd: () => editEvent(),
       empty: emptyState('Nenhum evento cadastrado. Eventos, como reuniões e assembleias, ocupam o horário dos professores, das turmas e do espaço.',
         btn('+ Novo evento', () => editEvent(), 'primary')),
-      columns: ['Evento', 'Quando', 'Turmas', 'Professores', 'Espaço', 'Horário', 'Regras', ''],
+      columns: [
+        { label: 'Evento', sort: ev => ev.name },
+        { label: 'Quando', sort: ev => isOnceEv(ev) ? ev.date : '', filter: ev => [isOnceEv(ev) ? ['once', 'Em data'] : ['weekly', 'Toda semana']] },
+        { label: 'Turmas', filter: ev => pairsOf(ev.classIds, data.classes) },
+        { label: 'Professores', filter: ev => pairsOf(ev.teacherIds, data.teachers) },
+        { label: 'Espaço', sort: ev => ev.roomId ? nameOf(data.rooms, ev.roomId) : '', filter: ev => ev.roomId ? [[ev.roomId, nameOf(data.rooms, ev.roomId)]] : [NONE] },
+        { label: 'Horário', filterOrder: true, filter: ev => problemsOf(ev).length ? [['conflict', 'Com conflito']] : missing(ev) > 0 ? [['pending', 'A definir']] : [['ok', 'Definido']] },
+        { label: 'Regras', sort: ev => ev.rules.length },
+        ''],
       text: ev => [ev.name, eventWhen(ev), ...ev.classIds.map(id => nameOf(data.classes, id)), ...ev.teacherIds.map(id => nameOf(data.teachers, id)),
         ev.roomId ? nameOf(data.rooms, ev.roomId) : ''].join(' '),
-      filters: [
-        { key: 'when', label: 'Quando: todos', options: [{ value: 'weekly', label: 'Semanais' }, { value: 'once', label: 'Em data' }], test: (ev, v) => isOnceEv(ev) === (v === 'once') },
-        { key: 'class', label: 'Turma: todas', options: optionsOf(classesOf(sy)), test: (ev, v) => ev.classIds.includes(v) },
-        { key: 'status', label: 'Situação: todas', options: [{ value: 'conflict', label: 'Com conflito' }, { value: 'pending', label: 'Horário a definir' }, { value: 'ok', label: 'Sem pendência' }],
-          test: (ev, v) => v === 'conflict' ? problemsOf(ev).length > 0 : v === 'pending' ? missing(ev) > 0 : !problemsOf(ev).length && missing(ev) <= 0 },
-      ],
       legend: [swatch('', 'conflito', 'lg-issue'), iconLegend(lockIcon(), 'horário fixado')],
       row: ev => {
         const lack = missing(ev);
@@ -3631,10 +3721,12 @@ const SAMPLE_DATA = {
     return listPage({
       key: 'rooms', items: list, noun: ['espaço', 'espaços'], addLabel: '+ Novo espaço', onAdd: () => editRoom(),
       empty: emptyState('Nenhum espaço cadastrado. Cadastre espaços únicos, como quadra ou laboratório, e escolha o espaço no cadastro de cada matéria.', btn('+ Novo espaço', () => editRoom(), 'primary')),
-      columns: ['Espaço', 'Matérias', 'Ocupação semanal', ''],
+      columns: [
+        { label: 'Espaço', sort: r => r.name },
+        { label: 'Matérias', filter: r => pairsOf(subjectsIn(r).map(s => s.id), data.subjects) },
+        { label: 'Ocupação', title: 'Horários ocupados por semana', sort: r => roomUsage(sy, r.id) },
+        ''],
       text: r => [r.name, ...subjectsIn(r).map(s => s.name)].join(' '),
-      filters: [{ key: 'use', label: 'Uso: todos', options: [{ value: 'used', label: 'Com matérias' }, { value: 'free', label: 'Sem matérias' }],
-        test: (r, v) => (subjectsIn(r).length > 0) === (v === 'used') }],
       legend: kindLegend(),
       row: r => {
         const subjects = subjectsIn(r);
@@ -3682,12 +3774,15 @@ const SAMPLE_DATA = {
     return listPage({
       key: 'teachers', items: list, noun: ['professor(a)', 'professores'], addLabel: '+ Novo(a) professor(a)', onAdd: () => editTeacher(),
       empty: emptyState('Nenhum(a) professor(a) cadastrado(a).', btn('+ Novo(a) professor(a)', () => editTeacher(), 'primary')),
-      columns: ['Nome', 'Matérias', 'Turmas', 'Carga máx./semana', 'Aulas alocadas', 'Regras', ''],
+      columns: [
+        { label: 'Professor(a)', sort: t => t.name },
+        { label: 'Matérias', filter: t => pairsOf(t.subjectIds, data.subjects) },
+        { label: 'Turmas', title: 'Turmas em que pode lecionar', filter: t => t.classIds ? pairsOf(t.classIds, data.classes) : [['*', 'Todas'], ...classesOf(sy).map(c => [c.id, c.name])] },
+        { label: 'Carga máx.', title: 'Carga máxima de aulas por semana', sort: t => t.maxWeeklyLessons || Infinity },
+        { label: 'Alocadas', title: 'Aulas alocadas por semana', sort: t => teacherLoad(t.id, sy.id) },
+        { label: 'Regras', sort: t => t.rules.length },
+        ''],
       text: t => [t.name, ...t.subjectIds.map(id => nameOf(data.subjects, id)), ...(t.classIds || []).map(id => nameOf(data.classes, id))].join(' '),
-      filters: [
-        { key: 'subject', label: 'Matéria: todas', options: optionsOf(subjectsOf(sy).filter(s => !E.isGroupSubject(s))), test: (t, v) => t.subjectIds.includes(v) },
-        { key: 'class', label: 'Turma: todas', options: optionsOf(classesOf(sy)), test: (t, v) => E.teachesClass(t, v) },
-      ],
       legend: kindLegend(),
       row: t => h('tr', null,
         h('td', null, h('strong', null, t.name)),
@@ -3751,12 +3846,16 @@ const SAMPLE_DATA = {
     return listPage({
       key: 'classes', items: list, noun: ['turma', 'turmas'], addLabel: '+ Nova turma', onAdd: () => editClass(),
       empty: emptyState('Nenhuma turma cadastrada.', btn('+ Nova turma', () => editClass(), 'primary')),
-      columns: ['Turma', 'Matérias', ...(multiCal ? ['Calendário'] : []), 'Aulas/semana', 'Regras', 'Grade', ''],
+      columns: [
+        { label: 'Turma', sort: c => c.name },
+        { label: 'Matérias', filter: c => pairsOf(c.requirements.map(r => r.subjectId), data.subjects) },
+        multiCal ? { label: 'Calendário', sort: c => calOfClass(sy, c.id).name, filter: c => [[calOfClass(sy, c.id).id, calOfClass(sy, c.id).name]] } : null,
+        { label: 'Aulas/sem.', title: 'Aulas e eventos por semana / horários da semana', sort: c => needOf(c),
+          filter: c => [needOf(c) > weekCapacity(calOfClass(sy, c.id)) ? ['over', 'Passam da semana'] : ['fit', 'Cabem na semana']] },
+        { label: 'Regras', sort: c => c.rules.length },
+        { label: 'Grade', sort: c => (calendarOf(sy.id, c.id) || { allocations: [] }).allocations.length, filter: c => [hasGrid(c) ? ['yes', 'Gerada'] : ['no', 'Não gerada']] },
+        ''],
       text: c => [c.name, calOfClass(sy, c.id).name, ...c.requirements.map(r => nameOf(data.subjects, r.subjectId))].join(' '),
-      filters: [
-        { key: 'calendar', label: 'Calendário: todos', options: optionsOf(sy.calendars), test: (c, v) => calOfClass(sy, c.id).id === v },
-        { key: 'grid', label: 'Grade: todas', options: [{ value: 'yes', label: 'Gerada' }, { value: 'no', label: 'Não gerada' }], test: (c, v) => hasGrid(c) === (v === 'yes') },
-      ],
       legend: [...kindLegend(), swatch('#e7f5ea', 'aulas cabem na semana', 'lg-sep'), swatch('#fff1dc', 'aulas passam dos horários da semana')],
       row: c => {
         const need = needOf(c);
