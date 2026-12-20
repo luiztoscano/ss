@@ -22,9 +22,22 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 
 Os dados ficam salvos no navegador (localStorage). Para levar a outro computador ou compartilhar, envie o HTML junto com o arquivo JSON exportado.
 
+## Calendários do ano letivo
+
+Um ano letivo pode ter **vários calendários** (por exemplo, *Integral* e *Turno da tarde*), e cada turma escolhe qual seguir no cadastro da turma. Cada calendário tem seus dias letivos, seus horários (inclusive os reservados) e seus feriados e recessos.
+
+No editor do ano letivo (*Anos letivos* → *Editar*):
+- no topo ficam o nome e as datas de início e término das aulas;
+- à esquerda, a lista de calendários, com *+ Novo calendário*;
+- à direita, o calendário selecionado: nome, resumo (aulas por dia e por semana, dias letivos, turmas) e duas abas:
+  - **Semana e horários**: dias letivos, linha do tempo do dia e tabela de horários com duração calculada. *+ Aula* e *+ Intervalo* acrescentam no fim do dia, e *Gerar sequência* cria a grade de uma vez. Horários sobrepostos ou com término antes do início ficam destacados e impedem salvar;
+  - **Feriados e recessos**: *+ Feriados nacionais* inclui os feriados do período (inclusive Carnaval, Sexta-feira Santa e Corpus Christi). Também é possível copiar de outro calendário. Cada linha mostra quantos dias letivos se perdem.
+
+Professores e espaços são compartilhados entre calendários: os conflitos são verificados pelo horário real. Assim, 13:50–14:40 de um calendário conflita com 14:00–14:50 de outro.
+
 ## Horários reservados
 
-No cadastro do ano letivo, marque um horário da grade diária como **Reservado** e dê um nome (ex.: Almoço, Intervalo). Esses horários nunca recebem aulas: o gerador os ignora, arrastar uma aula para lá é recusado, e a grade mostra uma faixa com o nome. Eles também não contam como janelas dos professores nem na capacidade de aulas.
+Em cada calendário, marque um horário do dia como **Reservado** e dê um nome (ex.: Almoço, Intervalo). Esses horários nunca recebem aulas: o gerador os ignora, arrastar uma aula para lá é recusado, e a grade mostra uma faixa com o nome. Eles também não contam como janelas dos professores nem na capacidade de aulas.
 
 ## Espaços físicos e eletivas
 
@@ -45,16 +58,17 @@ Professores, matérias e turmas podem ter regras no estilo das regras de e-mail 
 
 | Entidade      | Coleção       | Descrição |
 |---------------|---------------|-----------|
-| Ano Letivo    | `schoolYears` | período, dias letivos (`weekdays` 1–7), horários diários (`timeSlots`, com `reserved` e `label` opcionais), feriados (`holidays`) |
+| Ano Letivo    | `schoolYears` | nome, período e `calendars` (um ou mais) |
+| Calendário    | `schoolYears[].calendars` | nome, dias letivos (`weekdays` 1–7), horários (`timeSlots`, com `reserved` e `label` opcionais), feriados (`holidays`) |
 | Espaço físico | `rooms`       | `schoolYearId`, nome |
 | Matéria       | `subjects`    | `schoolYearId`, nome, cor, `roomId` (opcional), `elective`, `rules` |
 | Professor     | `teachers`    | `schoolYearId`, `subjectIds` habilitados, `maxWeeklyLessons`, `rules` |
-| Turma         | `classes`     | `schoolYearId`, `requirements` (matéria, aulas/semana, professor opcional), `rules` |
-| Calendário    | `calendars`   | um por turma e ano letivo, com `allocations` |
+| Turma         | `classes`     | `schoolYearId`, `calendarId`, `requirements` (matéria, aulas/semana, professor opcional), `rules` |
+| Grade semanal | `timetables`  | uma por turma e ano letivo, com `allocations` |
 | Slot          | `slot`        | `{ weekday, timeSlotId }`: dia da semana + horário |
 | Alocação      | `allocations` | slot + `subjectId` + `teacherId` + `locked` |
 
-A aba *Importar / Exportar* mostra o esquema completo comentado.
+A aba *Importar / Exportar* mostra o esquema completo comentado (versão 2). Arquivos da versão 1 são convertidos ao importar: os dias, horários e feriados do ano viram o calendário principal, e `calendars` (as grades) passa a se chamar `timetables`.
 
 Arquivos antigos, de antes de matérias e professores terem `schoolYearId`, são convertidos ao importar. Com um só ano, o cadastro passa a pertencer a ele. Com vários anos, o cadastro é copiado para cada ano.
 

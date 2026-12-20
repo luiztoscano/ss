@@ -1,139 +1,269 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "schoolYears": [
     {
       "id": "sy-2027",
       "name": "Ano letivo 2027",
       "startDate": "2027-02-01",
       "endDate": "2027-12-10",
-      "weekdays": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "timeSlots": [
+      "calendars": [
         {
-          "id": "ts-1",
-          "start": "07:30",
-          "end": "08:20"
+          "id": "calendar-integral",
+          "name": "Integral",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "timeSlots": [
+            {
+              "id": "ts-1",
+              "start": "07:30",
+              "end": "08:20"
+            },
+            {
+              "id": "ts-2",
+              "start": "08:20",
+              "end": "09:10"
+            },
+            {
+              "id": "ts-3",
+              "start": "09:10",
+              "end": "10:00"
+            },
+            {
+              "id": "ts-break",
+              "start": "10:00",
+              "end": "10:20",
+              "reserved": true,
+              "label": "Intervalo"
+            },
+            {
+              "id": "ts-4",
+              "start": "10:20",
+              "end": "11:10"
+            },
+            {
+              "id": "ts-5",
+              "start": "11:10",
+              "end": "12:00"
+            },
+            {
+              "id": "ts-lunch",
+              "start": "12:00",
+              "end": "14:00",
+              "reserved": true,
+              "label": "Almoço"
+            },
+            {
+              "id": "ts-6",
+              "start": "14:00",
+              "end": "14:50"
+            },
+            {
+              "id": "ts-7",
+              "start": "15:00",
+              "end": "15:50"
+            },
+            {
+              "id": "ts-8",
+              "start": "16:00",
+              "end": "16:50"
+            },
+            {
+              "id": "ts-9",
+              "start": "17:00",
+              "end": "17:50"
+            }
+          ],
+          "holidays": [
+            {
+              "id": "hol-1",
+              "date": "2027-02-08",
+              "endDate": "2027-02-10",
+              "description": "Carnaval"
+            },
+            {
+              "id": "hol-2",
+              "date": "2027-03-26",
+              "endDate": "",
+              "description": "Sexta-feira Santa"
+            },
+            {
+              "id": "hol-3",
+              "date": "2027-04-21",
+              "endDate": "",
+              "description": "Tiradentes"
+            },
+            {
+              "id": "hol-4",
+              "date": "2027-05-27",
+              "endDate": "2027-05-28",
+              "description": "Corpus Christi (com ponte)"
+            },
+            {
+              "id": "hol-5",
+              "date": "2027-07-12",
+              "endDate": "2027-07-23",
+              "description": "Recesso escolar de julho"
+            },
+            {
+              "id": "hol-6",
+              "date": "2027-09-07",
+              "endDate": "",
+              "description": "Independência do Brasil"
+            },
+            {
+              "id": "hol-7",
+              "date": "2027-10-12",
+              "endDate": "",
+              "description": "Nossa Senhora Aparecida"
+            },
+            {
+              "id": "hol-8",
+              "date": "2027-10-15",
+              "endDate": "",
+              "description": "Dia do Professor"
+            },
+            {
+              "id": "hol-9",
+              "date": "2027-11-02",
+              "endDate": "",
+              "description": "Finados"
+            },
+            {
+              "id": "hol-10",
+              "date": "2027-11-15",
+              "endDate": "",
+              "description": "Proclamação da República"
+            },
+            {
+              "id": "hol-11",
+              "date": "2027-11-20",
+              "endDate": "",
+              "description": "Dia Nacional de Zumbi e da Consciência Negra"
+            }
+          ]
         },
         {
-          "id": "ts-2",
-          "start": "08:20",
-          "end": "09:10"
-        },
-        {
-          "id": "ts-3",
-          "start": "09:10",
-          "end": "10:00"
-        },
-        {
-          "id": "ts-break",
-          "start": "10:00",
-          "end": "10:20",
-          "reserved": true,
-          "label": "Intervalo"
-        },
-        {
-          "id": "ts-4",
-          "start": "10:20",
-          "end": "11:10"
-        },
-        {
-          "id": "ts-5",
-          "start": "11:10",
-          "end": "12:00"
-        },
-        {
-          "id": "ts-lunch",
-          "start": "12:00",
-          "end": "14:00",
-          "reserved": true,
-          "label": "Almoço"
-        },
-        {
-          "id": "ts-6",
-          "start": "14:00",
-          "end": "14:50"
-        },
-        {
-          "id": "ts-7",
-          "start": "15:00",
-          "end": "15:50"
-        },
-        {
-          "id": "ts-8",
-          "start": "16:00",
-          "end": "16:50"
-        },
-        {
-          "id": "ts-9",
-          "start": "17:00",
-          "end": "17:50"
-        }
-      ],
-      "holidays": [
-        {
-          "id": "hol-1",
-          "date": "2027-02-08",
-          "endDate": "2027-02-10",
-          "description": "Carnaval"
-        },
-        {
-          "id": "hol-2",
-          "date": "2027-03-26",
-          "endDate": "",
-          "description": "Sexta-feira Santa"
-        },
-        {
-          "id": "hol-3",
-          "date": "2027-04-21",
-          "endDate": "",
-          "description": "Tiradentes"
-        },
-        {
-          "id": "hol-4",
-          "date": "2027-05-27",
-          "endDate": "2027-05-28",
-          "description": "Corpus Christi (com ponte)"
-        },
-        {
-          "id": "hol-5",
-          "date": "2027-07-12",
-          "endDate": "2027-07-23",
-          "description": "Recesso escolar de julho"
-        },
-        {
-          "id": "hol-6",
-          "date": "2027-09-07",
-          "endDate": "",
-          "description": "Independência do Brasil"
-        },
-        {
-          "id": "hol-7",
-          "date": "2027-10-12",
-          "endDate": "",
-          "description": "Nossa Senhora Aparecida"
-        },
-        {
-          "id": "hol-8",
-          "date": "2027-10-15",
-          "endDate": "",
-          "description": "Dia do Professor"
-        },
-        {
-          "id": "hol-9",
-          "date": "2027-11-02",
-          "endDate": "",
-          "description": "Finados"
-        },
-        {
-          "id": "hol-10",
-          "date": "2027-11-15",
-          "endDate": "",
-          "description": "Proclamação da República"
+          "id": "calendar-tarde",
+          "name": "Turno da tarde",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "timeSlots": [
+            {
+              "id": "tsb-1",
+              "start": "13:00",
+              "end": "13:50"
+            },
+            {
+              "id": "tsb-2",
+              "start": "13:50",
+              "end": "14:40"
+            },
+            {
+              "id": "tsb-3",
+              "start": "14:40",
+              "end": "15:30"
+            },
+            {
+              "id": "tsb-break",
+              "start": "15:30",
+              "end": "15:50",
+              "reserved": true,
+              "label": "Intervalo"
+            },
+            {
+              "id": "tsb-4",
+              "start": "15:50",
+              "end": "16:40"
+            },
+            {
+              "id": "tsb-5",
+              "start": "16:40",
+              "end": "17:30"
+            },
+            {
+              "id": "tsb-6",
+              "start": "17:30",
+              "end": "18:20"
+            }
+          ],
+          "holidays": [
+            {
+              "id": "holb-1",
+              "date": "2027-02-08",
+              "endDate": "2027-02-10",
+              "description": "Carnaval"
+            },
+            {
+              "id": "holb-2",
+              "date": "2027-03-26",
+              "endDate": "",
+              "description": "Sexta-feira Santa"
+            },
+            {
+              "id": "holb-3",
+              "date": "2027-04-21",
+              "endDate": "",
+              "description": "Tiradentes"
+            },
+            {
+              "id": "holb-4",
+              "date": "2027-05-27",
+              "endDate": "2027-05-28",
+              "description": "Corpus Christi (com ponte)"
+            },
+            {
+              "id": "holb-5",
+              "date": "2027-07-12",
+              "endDate": "2027-07-23",
+              "description": "Recesso escolar de julho"
+            },
+            {
+              "id": "holb-6",
+              "date": "2027-09-07",
+              "endDate": "",
+              "description": "Independência do Brasil"
+            },
+            {
+              "id": "holb-7",
+              "date": "2027-10-12",
+              "endDate": "",
+              "description": "Nossa Senhora Aparecida"
+            },
+            {
+              "id": "holb-8",
+              "date": "2027-10-15",
+              "endDate": "",
+              "description": "Dia do Professor"
+            },
+            {
+              "id": "holb-9",
+              "date": "2027-11-02",
+              "endDate": "",
+              "description": "Finados"
+            },
+            {
+              "id": "holb-10",
+              "date": "2027-11-15",
+              "endDate": "",
+              "description": "Proclamação da República"
+            },
+            {
+              "id": "holb-11",
+              "date": "2027-11-20",
+              "endDate": "",
+              "description": "Dia Nacional de Zumbi e da Consciência Negra"
+            }
+          ]
         }
       ]
     }
@@ -575,6 +705,7 @@
       "id": "c-6a",
       "name": "6º Ano A",
       "schoolYearId": "sy-2027",
+      "calendarId": "calendar-integral",
       "requirements": [
         {
           "subjectId": "subj-por",
@@ -623,6 +754,7 @@
       "id": "c-6b",
       "name": "6º Ano B",
       "schoolYearId": "sy-2027",
+      "calendarId": "calendar-tarde",
       "requirements": [
         {
           "subjectId": "subj-por",
@@ -700,6 +832,7 @@
       "id": "c-7a",
       "name": "7º Ano A",
       "schoolYearId": "sy-2027",
+      "calendarId": "calendar-integral",
       "requirements": [
         {
           "subjectId": "subj-por",
@@ -748,6 +881,7 @@
       "id": "c-8a",
       "name": "8º Ano A",
       "schoolYearId": "sy-2027",
+      "calendarId": "calendar-integral",
       "requirements": [
         {
           "subjectId": "subj-por",
@@ -803,9 +937,9 @@
       "rules": []
     }
   ],
-  "calendars": [
+  "timetables": [
     {
-      "id": "cal-6a",
+      "id": "tt-6a",
       "classId": "c-6a",
       "schoolYearId": "sy-2027",
       "generatedAt": "2026-12-19T12:00:00.000Z",
@@ -816,15 +950,15 @@
             "weekday": 1,
             "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-carlos",
+          "subjectId": "subj-geo",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
           "id": "alloc-2",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-2"
+            "timeSlotId": "ts-3"
           },
           "subjectId": "subj-mat",
           "teacherId": "t-carlos",
@@ -834,30 +968,30 @@
           "id": "alloc-3",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-3"
+            "timeSlotId": "ts-4"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-his",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
           "id": "alloc-4",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-7"
+            "timeSlotId": "ts-6"
           },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
+          "subjectId": "subj-por",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-5",
           "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-1"
+            "weekday": 1,
+            "timeSlotId": "ts-8"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-carlos",
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
           "locked": false
         },
         {
@@ -866,32 +1000,22 @@
             "weekday": 2,
             "timeSlotId": "ts-2"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-mat",
+          "teacherId": "t-carlos",
           "locked": false
         },
         {
           "id": "alloc-7",
           "slot": {
             "weekday": 2,
-            "timeSlotId": "ts-3"
+            "timeSlotId": "ts-4"
           },
-          "subjectId": "subj-his",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-mat",
+          "teacherId": "t-carlos",
           "locked": false
         },
         {
           "id": "alloc-8",
-          "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-4"
-          },
-          "subjectId": "subj-edf",
-          "teacherId": "t-paula",
-          "locked": false
-        },
-        {
-          "id": "alloc-9",
           "slot": {
             "weekday": 2,
             "timeSlotId": "ts-7"
@@ -901,42 +1025,52 @@
           "locked": false
         },
         {
-          "id": "alloc-10",
+          "id": "alloc-9",
           "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-1"
-          },
-          "subjectId": "subj-mat",
-          "teacherId": "t-carlos",
-          "locked": false
-        },
-        {
-          "id": "alloc-11",
-          "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-4"
-          },
-          "subjectId": "subj-geo",
-          "teacherId": "t-fernanda",
-          "locked": false
-        },
-        {
-          "id": "alloc-12",
-          "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-7"
+            "weekday": 2,
+            "timeSlotId": "ts-8"
           },
           "subjectId": "subj-por",
           "teacherId": "t-bruno",
           "locked": false
         },
         {
+          "id": "alloc-10",
+          "slot": {
+            "weekday": 3,
+            "timeSlotId": "ts-1"
+          },
+          "subjectId": "subj-geo",
+          "teacherId": "t-fernanda",
+          "locked": false
+        },
+        {
+          "id": "alloc-11",
+          "slot": {
+            "weekday": 3,
+            "timeSlotId": "ts-2"
+          },
+          "subjectId": "subj-edf",
+          "teacherId": "t-paula",
+          "locked": false
+        },
+        {
+          "id": "alloc-12",
+          "slot": {
+            "weekday": 3,
+            "timeSlotId": "ts-4"
+          },
+          "subjectId": "subj-mat",
+          "teacherId": "t-carlos",
+          "locked": false
+        },
+        {
           "id": "alloc-13",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-8"
+            "timeSlotId": "ts-7"
           },
-          "subjectId": "subj-his",
+          "subjectId": "subj-por",
           "teacherId": "t-bruno",
           "locked": false
         },
@@ -946,8 +1080,8 @@
             "weekday": 4,
             "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
+          "subjectId": "subj-mat",
+          "teacherId": "t-carlos",
           "locked": false
         },
         {
@@ -956,18 +1090,18 @@
             "weekday": 4,
             "timeSlotId": "ts-3"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-carlos",
+          "subjectId": "subj-por",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-16",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-7"
+            "timeSlotId": "ts-5"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
           "locked": false
         },
         {
@@ -986,42 +1120,32 @@
             "weekday": 5,
             "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
+          "subjectId": "subj-his",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
           "id": "alloc-19",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-2"
-          },
-          "subjectId": "subj-por",
-          "teacherId": "t-bruno",
-          "locked": false
-        },
-        {
-          "id": "alloc-20",
-          "slot": {
-            "weekday": 5,
             "timeSlotId": "ts-3"
-          },
-          "subjectId": "subj-geo",
-          "teacherId": "t-fernanda",
-          "locked": false
-        },
-        {
-          "id": "alloc-21",
-          "slot": {
-            "weekday": 5,
-            "timeSlotId": "ts-6"
           },
           "subjectId": "subj-art",
           "teacherId": "t-gabriela",
           "locked": false
         },
         {
-          "id": "alloc-22",
+          "id": "alloc-20",
+          "slot": {
+            "weekday": 5,
+            "timeSlotId": "ts-6"
+          },
+          "subjectId": "subj-por",
+          "teacherId": "t-bruno",
+          "locked": false
+        },
+        {
+          "id": "alloc-21",
           "slot": {
             "weekday": 5,
             "timeSlotId": "ts-7"
@@ -1029,11 +1153,21 @@
           "subjectId": "subj-edf",
           "teacherId": "t-paula",
           "locked": false
+        },
+        {
+          "id": "alloc-22",
+          "slot": {
+            "weekday": 5,
+            "timeSlotId": "ts-9"
+          },
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
+          "locked": false
         }
       ]
     },
     {
-      "id": "cal-6b",
+      "id": "tt-6b",
       "classId": "c-6b",
       "schoolYearId": "sy-2027",
       "generatedAt": "2026-12-19T12:00:00.000Z",
@@ -1042,47 +1176,47 @@
           "id": "alloc-23",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-2"
-          },
-          "subjectId": "subj-ing",
-          "teacherId": "t-joao",
-          "locked": false
-        },
-        {
-          "id": "alloc-24",
-          "slot": {
-            "weekday": 1,
-            "timeSlotId": "ts-4"
-          },
-          "subjectId": "subj-his",
-          "teacherId": "t-fernanda",
-          "locked": false
-        },
-        {
-          "id": "alloc-25",
-          "slot": {
-            "weekday": 1,
-            "timeSlotId": "ts-5"
-          },
-          "subjectId": "subj-mat",
-          "teacherId": "t-daniela",
-          "locked": false
-        },
-        {
-          "id": "alloc-26",
-          "slot": {
-            "weekday": 1,
-            "timeSlotId": "ts-8"
+            "timeSlotId": "tsb-1"
           },
           "subjectId": "subj-por",
           "teacherId": "t-ana",
           "locked": false
         },
         {
+          "id": "alloc-24",
+          "slot": {
+            "weekday": 1,
+            "timeSlotId": "tsb-2"
+          },
+          "subjectId": "subj-ing",
+          "teacherId": "t-joao",
+          "locked": false
+        },
+        {
+          "id": "alloc-25",
+          "slot": {
+            "weekday": 1,
+            "timeSlotId": "tsb-3"
+          },
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
+          "locked": false
+        },
+        {
+          "id": "alloc-26",
+          "slot": {
+            "weekday": 1,
+            "timeSlotId": "tsb-5"
+          },
+          "subjectId": "subj-his",
+          "teacherId": "t-bruno",
+          "locked": false
+        },
+        {
           "id": "alloc-27",
           "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-2"
+            "weekday": 1,
+            "timeSlotId": "tsb-6"
           },
           "subjectId": "subj-mat",
           "teacherId": "t-daniela",
@@ -1092,67 +1226,67 @@
           "id": "alloc-28",
           "slot": {
             "weekday": 2,
-            "timeSlotId": "ts-3"
-          },
-          "subjectId": "subj-geo",
-          "teacherId": "t-fernanda",
-          "locked": false
-        },
-        {
-          "id": "alloc-29",
-          "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-7"
-          },
-          "subjectId": "subj-por",
-          "teacherId": "t-ana",
-          "locked": false
-        },
-        {
-          "id": "alloc-30",
-          "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-9"
-          },
-          "subjectId": "subj-edf",
-          "teacherId": "t-henrique",
-          "locked": false
-        },
-        {
-          "id": "alloc-31",
-          "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-1"
-          },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
-          "locked": false
-        },
-        {
-          "id": "alloc-32",
-          "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-2"
+            "timeSlotId": "tsb-2"
           },
           "subjectId": "subj-mat",
           "teacherId": "t-daniela",
           "locked": false
         },
         {
-          "id": "alloc-33",
+          "id": "alloc-29",
           "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-3"
+            "weekday": 2,
+            "timeSlotId": "tsb-3"
+          },
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
+          "locked": false
+        },
+        {
+          "id": "alloc-30",
+          "slot": {
+            "weekday": 2,
+            "timeSlotId": "tsb-4"
           },
           "subjectId": "subj-por",
           "teacherId": "t-ana",
           "locked": false
         },
         {
+          "id": "alloc-31",
+          "slot": {
+            "weekday": 2,
+            "timeSlotId": "tsb-6"
+          },
+          "subjectId": "subj-edf",
+          "teacherId": "t-henrique",
+          "locked": false
+        },
+        {
+          "id": "alloc-32",
+          "slot": {
+            "weekday": 3,
+            "timeSlotId": "tsb-1"
+          },
+          "subjectId": "subj-por",
+          "teacherId": "t-ana",
+          "locked": false
+        },
+        {
+          "id": "alloc-33",
+          "slot": {
+            "weekday": 3,
+            "timeSlotId": "tsb-2"
+          },
+          "subjectId": "subj-art",
+          "teacherId": "t-gabriela",
+          "locked": false
+        },
+        {
           "id": "alloc-34",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-5"
+            "timeSlotId": "tsb-4"
           },
           "subjectId": "subj-geo",
           "teacherId": "t-fernanda",
@@ -1162,67 +1296,67 @@
           "id": "alloc-35",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-8"
+            "timeSlotId": "tsb-5"
           },
-          "subjectId": "subj-his",
-          "teacherId": "t-fernanda",
+          "subjectId": "subj-mat",
+          "teacherId": "t-daniela",
           "locked": false
         },
         {
           "id": "alloc-36",
           "slot": {
-            "weekday": 4,
-            "timeSlotId": "ts-1"
+            "weekday": 3,
+            "timeSlotId": "tsb-6"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-ana",
+          "subjectId": "subj-geo",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
           "id": "alloc-37",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-4"
+            "timeSlotId": "tsb-1"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-daniela",
+          "subjectId": "subj-his",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-38",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-7"
-          },
-          "subjectId": "subj-edf",
-          "teacherId": "t-henrique",
-          "locked": false
-        },
-        {
-          "id": "alloc-39",
-          "slot": {
-            "weekday": 4,
-            "timeSlotId": "ts-9"
-          },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
-          "locked": false
-        },
-        {
-          "id": "alloc-40",
-          "slot": {
-            "weekday": 5,
-            "timeSlotId": "ts-2"
+            "timeSlotId": "tsb-2"
           },
           "subjectId": "subj-mat",
           "teacherId": "t-daniela",
           "locked": false
         },
         {
+          "id": "alloc-39",
+          "slot": {
+            "weekday": 4,
+            "timeSlotId": "tsb-5"
+          },
+          "subjectId": "subj-por",
+          "teacherId": "t-ana",
+          "locked": false
+        },
+        {
+          "id": "alloc-40",
+          "slot": {
+            "weekday": 4,
+            "timeSlotId": "tsb-6"
+          },
+          "subjectId": "subj-edf",
+          "teacherId": "t-henrique",
+          "locked": false
+        },
+        {
           "id": "alloc-41",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-3"
+            "timeSlotId": "tsb-1"
           },
           "subjectId": "subj-por",
           "teacherId": "t-ana",
@@ -1232,36 +1366,36 @@
           "id": "alloc-42",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-4"
-          },
-          "subjectId": "subj-art",
-          "teacherId": "t-gabriela",
-          "locked": false
-        },
-        {
-          "id": "alloc-43",
-          "slot": {
-            "weekday": 5,
-            "timeSlotId": "ts-6"
+            "timeSlotId": "tsb-2"
           },
           "subjectId": "subj-cie",
           "teacherId": "t-eduardo",
           "locked": false
         },
         {
-          "id": "alloc-44",
+          "id": "alloc-43",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-7"
+            "timeSlotId": "tsb-3"
           },
           "subjectId": "subj-ing",
           "teacherId": "t-joao",
+          "locked": false
+        },
+        {
+          "id": "alloc-44",
+          "slot": {
+            "weekday": 5,
+            "timeSlotId": "tsb-4"
+          },
+          "subjectId": "subj-mat",
+          "teacherId": "t-daniela",
           "locked": false
         }
       ]
     },
     {
-      "id": "cal-7a",
+      "id": "tt-7a",
       "classId": "c-7a",
       "schoolYearId": "sy-2027",
       "generatedAt": "2026-12-19T12:00:00.000Z",
@@ -1270,30 +1404,30 @@
           "id": "alloc-45",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-1"
+            "timeSlotId": "ts-2"
           },
-          "subjectId": "subj-his",
-          "teacherId": "t-fernanda",
+          "subjectId": "subj-art",
+          "teacherId": "t-gabriela",
           "locked": false
         },
         {
           "id": "alloc-46",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-2"
+            "timeSlotId": "ts-3"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-ana",
+          "subjectId": "subj-his",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
           "id": "alloc-47",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-3"
+            "timeSlotId": "ts-4"
           },
-          "subjectId": "subj-geo",
-          "teacherId": "t-fernanda",
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
           "locked": false
         },
         {
@@ -1309,45 +1443,65 @@
         {
           "id": "alloc-49",
           "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-3"
-          },
-          "subjectId": "subj-mat",
-          "teacherId": "t-rafael",
-          "locked": false
-        },
-        {
-          "id": "alloc-50",
-          "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-4"
+            "weekday": 1,
+            "timeSlotId": "ts-7"
           },
           "subjectId": "subj-por",
           "teacherId": "t-ana",
           "locked": false
         },
         {
-          "id": "alloc-51",
+          "id": "alloc-50",
           "slot": {
             "weekday": 2,
-            "timeSlotId": "ts-5"
-          },
-          "subjectId": "subj-ing",
-          "teacherId": "t-joao",
-          "locked": false
-        },
-        {
-          "id": "alloc-52",
-          "slot": {
-            "weekday": 2,
-            "timeSlotId": "ts-7"
+            "timeSlotId": "ts-1"
           },
           "subjectId": "subj-edf",
           "teacherId": "t-henrique",
           "locked": false
         },
         {
+          "id": "alloc-51",
+          "slot": {
+            "weekday": 2,
+            "timeSlotId": "ts-2"
+          },
+          "subjectId": "subj-mat",
+          "teacherId": "t-rafael",
+          "locked": false
+        },
+        {
+          "id": "alloc-52",
+          "slot": {
+            "weekday": 2,
+            "timeSlotId": "ts-3"
+          },
+          "subjectId": "subj-ing",
+          "teacherId": "t-joao",
+          "locked": false
+        },
+        {
           "id": "alloc-53",
+          "slot": {
+            "weekday": 2,
+            "timeSlotId": "ts-4"
+          },
+          "subjectId": "subj-his",
+          "teacherId": "t-fernanda",
+          "locked": false
+        },
+        {
+          "id": "alloc-54",
+          "slot": {
+            "weekday": 2,
+            "timeSlotId": "ts-5"
+          },
+          "subjectId": "subj-por",
+          "teacherId": "t-ana",
+          "locked": false
+        },
+        {
+          "id": "alloc-55",
           "slot": {
             "weekday": 3,
             "timeSlotId": "ts-2"
@@ -1357,37 +1511,27 @@
           "locked": false
         },
         {
-          "id": "alloc-54",
+          "id": "alloc-56",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-4"
+            "timeSlotId": "ts-3"
           },
           "subjectId": "subj-mat",
           "teacherId": "t-rafael",
           "locked": false
         },
         {
-          "id": "alloc-55",
+          "id": "alloc-57",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-6"
-          },
-          "subjectId": "subj-his",
-          "teacherId": "t-fernanda",
-          "locked": false
-        },
-        {
-          "id": "alloc-56",
-          "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-7"
+            "timeSlotId": "ts-8"
           },
           "subjectId": "subj-cie",
           "teacherId": "t-eduardo",
           "locked": false
         },
         {
-          "id": "alloc-57",
+          "id": "alloc-58",
           "slot": {
             "weekday": 3,
             "timeSlotId": "ts-9"
@@ -1397,43 +1541,33 @@
           "locked": false
         },
         {
-          "id": "alloc-58",
-          "slot": {
-            "weekday": 4,
-            "timeSlotId": "ts-2"
-          },
-          "subjectId": "subj-mat",
-          "teacherId": "t-rafael",
-          "locked": false
-        },
-        {
           "id": "alloc-59",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-3"
+            "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
+          "subjectId": "subj-edf",
+          "teacherId": "t-henrique",
           "locked": false
         },
         {
           "id": "alloc-60",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-5"
+            "timeSlotId": "ts-3"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-ana",
+          "subjectId": "subj-mat",
+          "teacherId": "t-rafael",
           "locked": false
         },
         {
           "id": "alloc-61",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-6"
+            "timeSlotId": "ts-4"
           },
-          "subjectId": "subj-ing",
-          "teacherId": "t-joao",
+          "subjectId": "subj-geo",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
@@ -1442,8 +1576,8 @@
             "weekday": 4,
             "timeSlotId": "ts-7"
           },
-          "subjectId": "subj-art",
-          "teacherId": "t-gabriela",
+          "subjectId": "subj-por",
+          "teacherId": "t-ana",
           "locked": false
         },
         {
@@ -1452,44 +1586,44 @@
             "weekday": 5,
             "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-ana",
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
           "locked": false
         },
         {
           "id": "alloc-64",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-2"
+            "timeSlotId": "ts-3"
           },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
+          "subjectId": "subj-mat",
+          "teacherId": "t-rafael",
           "locked": false
         },
         {
           "id": "alloc-65",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-4"
+            "timeSlotId": "ts-5"
           },
-          "subjectId": "subj-edf",
-          "teacherId": "t-henrique",
+          "subjectId": "subj-por",
+          "teacherId": "t-ana",
           "locked": false
         },
         {
           "id": "alloc-66",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-5"
+            "timeSlotId": "ts-8"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-rafael",
+          "subjectId": "subj-ing",
+          "teacherId": "t-joao",
           "locked": false
         }
       ]
     },
     {
-      "id": "cal-8a",
+      "id": "tt-8a",
       "classId": "c-8a",
       "schoolYearId": "sy-2027",
       "generatedAt": "2026-12-19T12:00:00.000Z",
@@ -1498,10 +1632,10 @@
           "id": "alloc-67",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-2"
+            "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-his",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-mat",
+          "teacherId": "t-daniela",
           "locked": false
         },
         {
@@ -1510,18 +1644,18 @@
             "weekday": 1,
             "timeSlotId": "ts-3"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-daniela",
+          "subjectId": "subj-por",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-69",
           "slot": {
             "weekday": 1,
-            "timeSlotId": "ts-4"
+            "timeSlotId": "ts-5"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-geo",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
@@ -1530,8 +1664,8 @@
             "weekday": 1,
             "timeSlotId": "ts-8"
           },
-          "subjectId": "subj-ing",
-          "teacherId": "t-joao",
+          "subjectId": "subj-edf",
+          "teacherId": "t-paula",
           "locked": false
         },
         {
@@ -1540,28 +1674,28 @@
             "weekday": 1,
             "timeSlotId": "ts-9"
           },
-          "subjectId": "subj-rob",
-          "teacherId": "t-rafael",
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
           "locked": false
         },
         {
           "id": "alloc-72",
           "slot": {
-            "weekday": 1,
-            "timeSlotId": "ts-9"
+            "weekday": 2,
+            "timeSlotId": "ts-2"
           },
-          "subjectId": "subj-tea",
-          "teacherId": "t-tania",
+          "subjectId": "subj-por",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-73",
           "slot": {
             "weekday": 2,
-            "timeSlotId": "ts-1"
+            "timeSlotId": "ts-3"
           },
-          "subjectId": "subj-ing",
-          "teacherId": "t-joao",
+          "subjectId": "subj-mat",
+          "teacherId": "t-daniela",
           "locked": false
         },
         {
@@ -1570,18 +1704,18 @@
             "weekday": 2,
             "timeSlotId": "ts-4"
           },
-          "subjectId": "subj-art",
-          "teacherId": "t-tania",
+          "subjectId": "subj-rob",
+          "teacherId": "t-rafael",
           "locked": false
         },
         {
           "id": "alloc-75",
           "slot": {
             "weekday": 2,
-            "timeSlotId": "ts-5"
+            "timeSlotId": "ts-4"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-daniela",
+          "subjectId": "subj-tea",
+          "teacherId": "t-tania",
           "locked": false
         },
         {
@@ -1590,38 +1724,38 @@
             "weekday": 2,
             "timeSlotId": "ts-6"
           },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
+          "subjectId": "subj-his",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-77",
           "slot": {
             "weekday": 2,
-            "timeSlotId": "ts-9"
+            "timeSlotId": "ts-8"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-edf",
+          "teacherId": "t-paula",
           "locked": false
         },
         {
           "id": "alloc-78",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-2"
+            "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-por",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-ing",
+          "teacherId": "t-joao",
           "locked": false
         },
         {
           "id": "alloc-79",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-3"
+            "timeSlotId": "ts-4"
           },
-          "subjectId": "subj-geo",
-          "teacherId": "t-fernanda",
+          "subjectId": "subj-mat",
+          "teacherId": "t-daniela",
           "locked": false
         },
         {
@@ -1630,32 +1764,22 @@
             "weekday": 3,
             "timeSlotId": "ts-5"
           },
-          "subjectId": "subj-mat",
-          "teacherId": "t-daniela",
+          "subjectId": "subj-por",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-81",
           "slot": {
             "weekday": 3,
-            "timeSlotId": "ts-6"
+            "timeSlotId": "ts-7"
           },
-          "subjectId": "subj-cie",
-          "teacherId": "t-eduardo",
+          "subjectId": "subj-geo",
+          "teacherId": "t-fernanda",
           "locked": false
         },
         {
           "id": "alloc-82",
-          "slot": {
-            "weekday": 3,
-            "timeSlotId": "ts-8"
-          },
-          "subjectId": "subj-edf",
-          "teacherId": "t-paula",
-          "locked": false
-        },
-        {
-          "id": "alloc-83",
           "slot": {
             "weekday": 4,
             "timeSlotId": "ts-1"
@@ -1665,10 +1789,20 @@
           "locked": false
         },
         {
-          "id": "alloc-84",
+          "id": "alloc-83",
           "slot": {
             "weekday": 4,
             "timeSlotId": "ts-3"
+          },
+          "subjectId": "subj-art",
+          "teacherId": "t-tania",
+          "locked": false
+        },
+        {
+          "id": "alloc-84",
+          "slot": {
+            "weekday": 4,
+            "timeSlotId": "ts-4"
           },
           "subjectId": "subj-por",
           "teacherId": "t-bruno",
@@ -1678,67 +1812,67 @@
           "id": "alloc-85",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-4"
+            "timeSlotId": "ts-6"
           },
-          "subjectId": "subj-rob",
-          "teacherId": "t-rafael",
+          "subjectId": "subj-ing",
+          "teacherId": "t-joao",
           "locked": false
         },
         {
           "id": "alloc-86",
           "slot": {
             "weekday": 4,
-            "timeSlotId": "ts-4"
+            "timeSlotId": "ts-7"
           },
-          "subjectId": "subj-tea",
-          "teacherId": "t-tania",
+          "subjectId": "subj-cie",
+          "teacherId": "t-eduardo",
           "locked": false
         },
         {
           "id": "alloc-87",
           "slot": {
-            "weekday": 4,
-            "timeSlotId": "ts-9"
+            "weekday": 5,
+            "timeSlotId": "ts-1"
           },
-          "subjectId": "subj-edf",
-          "teacherId": "t-paula",
+          "subjectId": "subj-por",
+          "teacherId": "t-bruno",
           "locked": false
         },
         {
           "id": "alloc-88",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-2"
-          },
-          "subjectId": "subj-geo",
-          "teacherId": "t-fernanda",
-          "locked": false
-        },
-        {
-          "id": "alloc-89",
-          "slot": {
-            "weekday": 5,
-            "timeSlotId": "ts-3"
+            "timeSlotId": "ts-4"
           },
           "subjectId": "subj-mat",
           "teacherId": "t-daniela",
           "locked": false
         },
         {
+          "id": "alloc-89",
+          "slot": {
+            "weekday": 5,
+            "timeSlotId": "ts-5"
+          },
+          "subjectId": "subj-rob",
+          "teacherId": "t-rafael",
+          "locked": false
+        },
+        {
           "id": "alloc-90",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-4"
+            "timeSlotId": "ts-5"
           },
-          "subjectId": "subj-his",
-          "teacherId": "t-bruno",
+          "subjectId": "subj-tea",
+          "teacherId": "t-tania",
           "locked": false
         },
         {
           "id": "alloc-91",
           "slot": {
             "weekday": 5,
-            "timeSlotId": "ts-5"
+            "timeSlotId": "ts-7"
           },
           "subjectId": "subj-cie",
           "teacherId": "t-eduardo",
@@ -1750,7 +1884,7 @@
             "weekday": 5,
             "timeSlotId": "ts-9"
           },
-          "subjectId": "subj-por",
+          "subjectId": "subj-his",
           "teacherId": "t-bruno",
           "locked": false
         }
