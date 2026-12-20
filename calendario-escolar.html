@@ -345,7 +345,20 @@
   .ev-places:empty { display: none; }
   .ev-place { background: #fff; }
   .ev-place { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
-  .ev-problems { margin: 6px 0 0; padding-left: 18px; color: #9f1d1d; font-size: 12.5px; }
+  .ev-place.bad { border-color: #e7a9a3; box-shadow: inset 3px 0 0 #d0453a; }
+  .form-panel.danger { background: #fdf3f2; border-color: #f0c4c0; }
+  .form-panel.danger h3 { color: #a61e1e; }
+  .conflict-group { font-size: 13px; color: #7d1818; margin-top: 6px; }
+  .conflict-group ul { margin: 2px 0 0; padding-left: 18px; }
+  table.data tr.has-issue td { border-bottom: 0; }
+  table.data tr.has-issue td:first-child { box-shadow: inset 3px 0 0 #d0453a; }
+  table.data tr.issue-row td { padding: 0 14px 12px; }
+  table.data tr.issue-row td:first-child { box-shadow: inset 3px 0 0 #d0453a; }
+  .issue-box { background: #fdf3f2; border: 1px solid #f0c4c0; border-radius: 10px; padding: 8px 12px; font-size: 13px; color: #7d1818; cursor: pointer; white-space: normal; }
+  .issue-box:hover { background: #fbe8e6; }
+  .issue-box strong { color: #a61e1e; }
+  .issue-box ul { margin: 2px 0 0; padding-left: 18px; }
+  .issue-box .when { font-weight: 600; }
   .muted.small, .small { font-size: 12px; }
   .issue-item.pending { border-color: #f3dcb8; border-left-color: var(--warn); }
   .day.school.event { background: #ebe2fa; color: #4b2d7f; }
@@ -361,9 +374,16 @@
   .side-sub { margin: 14px 0 6px; font: 600 12px var(--font-body); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
   .side-sub:first-child { margin-top: 0; }
   .day-lesson.cancelled .tag, .day-lesson.cancelled .who { text-decoration: line-through; opacity: .6; }
-  .day-lesson .note { font-size: 12px; color: var(--muted); margin: 2px 0 0 2px; }
-  .day-lesson .note.warn { color: var(--warn); }
-  .day-lesson .note.bad { color: #a61e1e; }
+  .day-flag { display: block; margin-top: 6px; padding: 5px 9px; border-radius: 8px; font-size: 12px; line-height: 1.4;
+    background: #f1f1f7; color: var(--muted); }
+  .day-flag b { display: block; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+  .day-flag.ta { background: #fff4e3; color: #7a4a0c; }
+  .day-flag.ta b { color: #b5650d; }
+  .day-flag.bad { background: #fdecea; color: #7d1818; }
+  .day-flag.bad b { color: #c0392b; }
+  .day-lesson.is-ta { box-shadow: inset 3px 0 0 #f0a54a; padding-left: 8px; }
+  .day-lesson.is-bad { box-shadow: inset 3px 0 0 #d0453a; padding-left: 8px; }
+  .day-lesson.cancelled .day-flag { text-decoration: none; }
   .lesson[draggable=true] { cursor: grab; }
   .lesson[draggable=true]:active { cursor: grabbing; }
   .lesson.dragging { opacity: .35; }
@@ -375,6 +395,7 @@
   td.drop-over > * { box-shadow: 0 0 0 3px var(--eleva-orange) !important; opacity: 1 !important; }
   .dnd-bar { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 5px 12px; margin-bottom: 4px; border-radius: 10px; background: #fbfbfe; border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
   .dnd-bar .dnd-msg { flex: 1; }
+  .dnd-bar .dnd-msg:empty + .grid-stamp { border-left: 0; }
   .grid-stamp { margin-left: auto; padding-left: 12px; border-left: 1px solid var(--border); color: var(--muted); white-space: nowrap; font-size: 12px; }
   .dnd-bar.ok { background: #e9f6ec; border-color: #bfe3c8; color: #1f6a31; }
   .dnd-bar.bad { background: #fdecec; border-color: #f3c3c3; color: #9f1d1d; }
@@ -462,6 +483,7 @@
   .day-nav:disabled { opacity: .35; cursor: default; }
   .day-title { flex: 1; text-align: center; } .day-title h3 { margin: 0; font-size: 17px; } .day-title small { color: var(--muted); font-size: 12px; }
   .day-lesson { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .day-lesson > div { flex: 1; min-width: 0; }
   .day-lesson .time { flex: none; width: 92px; font-size: 12.5px; color: var(--muted); padding-top: 3px; white-space: nowrap; }
   .day-lesson .who { font-size: 12.5px; color: var(--muted); margin: 3px 0 0 2px; }
   table.plain th.num, table.plain td.num { text-align: right; }
@@ -484,11 +506,13 @@
   .day.holiday { background: #fde2e1; color: #a61e1e; }
   .day.off { color: #bdbdc8; }
   .day.out { visibility: hidden; }
-  .day.sel { outline: 2px solid var(--eleva-orange-dark); }
+  .day.sel { outline: 2px solid var(--eleva-ink); outline-offset: 1px; }
+  .day.conflict { box-shadow: inset 0 0 0 2px #d0453a; }
   .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 8px 0 12px; flex-wrap: wrap; }
   .legend { align-items: center; } .legend .cal-pill { margin-left: auto; font-style: normal; }
   table.timetable thead th.corner { text-align: left; padding: 0 4px 4px 0; vertical-align: bottom; letter-spacing: normal; text-transform: none; }
   th.corner .cal-pill { display: inline-block; max-width: 92px; white-space: normal; line-height: 1.25; text-align: center; }
+  .legend .lg-conflict::before { box-shadow: inset 0 0 0 2px #d0453a; border-color: transparent; background: #fff; }
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); border: 1px solid var(--border); }
 
   .settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -959,6 +983,28 @@ const Engine = (() => {
     return evaluateEvent(st, ev, Number(placement.weekday), placement.timeSlotId);
   }
   // Start and end ("HH:MM") of an event placement, from the event's calendar.
+  // Dated events that take the room of a lesson (weekday + time slot of a class, given subjects) on some date.
+  // Events of the class itself are left out: they cancel the lesson. [{ date, eventId, event, roomId, room }]
+  function datedRoomClashes(data, schoolYearId, classId, weekday, timeSlotId, subjectIds) {
+    const sy = (data.schoolYears || []).find(s => s.id === schoolYearId);
+    const cal = sy && calendarOfClass(data, sy, classId);
+    const ts = cal && (cal.timeSlots || []).find(t => t.id === timeSlotId);
+    if (!ts) return [];
+    const rooms = new Set(subjectIds.map(id => ((data.subjects || []).find(x => x.id === id) || {}).roomId).filter(Boolean));
+    const holiday = d => (cal.holidays || []).some(h => h.date && d >= h.date && d <= (h.endDate || h.date));
+    const out = [];
+    for (const ev of data.events || []) {
+      if (ev.schoolYearId !== sy.id || ev.recurrence !== 'once' || !ev.date || !rooms.has(ev.roomId) || (ev.classIds || []).includes(classId)) continue;
+      if (weekdayOfDate(ev.date) !== Number(weekday) || holiday(ev.date)) continue;
+      for (const p of ev.placements || []) {
+        const tm = eventTimes(sy, ev, p.timeSlotId);
+        if (tm && toMinutes(tm.start) < toMinutes(ts.end) && toMinutes(ts.start) < toMinutes(tm.end)) {
+          out.push({ date: ev.date, eventId: ev.id, event: ev.name, roomId: ev.roomId, room: ((data.rooms || []).find(r => r.id === ev.roomId) || {}).name || ev.roomId });
+        }
+      }
+    }
+    return out.sort((a, b) => a.date.localeCompare(b.date));
+  }
   function eventTimes(schoolYear, ev, timeSlotId) {
     const cals = (schoolYear && schoolYear.calendars) || [];
     const cal = cals.find(c => c.id === ev.calendarId) || cals[0];
@@ -2204,7 +2250,7 @@ const Engine = (() => {
     SCHEMA_VERSION, WEEKDAYS, ACTIONS, CONDITION_FIELDS, FLEX_ID, FLEX_SUBJECT, flexSubject, teachesClass, allocationLessons, evaluateFlex,
     weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, lessonSlots, slotKey,
     emptyData, indexData, matchCondition, ruleMatches, createState, buildState, evaluate, evaluateMove,
-    generate, validateCalendars, validateDatedEvents, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, weekdayOfDate, normalizeData, normalizeRules, mergeData,
+    generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, weekdayOfDate, normalizeData, normalizeRules, mergeData,
     copySchoolYearSetup, duplicateSchoolYear, shiftYears, sliceSchoolYear, calendarOfClass, nationalHolidays, normalizeSchoolCalendar,
   };
 })();
@@ -2480,7 +2526,6 @@ const SAMPLE_DATA = {
   // A titled sub-panel that groups related fields of a form.
   const formPanel = (title, aside, ...children) => h('section', { class: 'form-panel' },
     h('div', { class: 'form-panel-head' }, h('h3', null, title), aside), ...children);
-  // Pill of an entity without a color of its own (class, teacher, room).
   function eventTag(ev) {
     return h('span', { class: 'tag' }, h('span', { class: 'dot', style: { background: ev.color } }), ev.name);
   }
@@ -3162,8 +3207,8 @@ const SAMPLE_DATA = {
           h('th', null, 'Espaço'), h('th', null, 'Horário'), h('th', null, 'Regras'), h('th', null, ''))),
         h('tbody', null, list.map(ev => {
           const want = isOnceEv(ev) ? 1 : ev.perWeek;
-          const bad = issues.some(i => i.eventId === ev.id && !i.pending);
-          return h('tr', null,
+          const problems = issues.filter(i => i.eventId === ev.id && !i.pending);
+          const row = h('tr', { class: problems.length ? 'has-issue' : null },
             h('td', null, eventTag(ev)),
             h('td', { class: 'nw' }, eventWhen(ev), h('div', { class: 'muted small' }, plural(ev.duration, 'horário', 'horários') + (ev.duration > 1 ? ' seguidos' : ''))),
             h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
@@ -3171,10 +3216,17 @@ const SAMPLE_DATA = {
             h('td', null, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
             h('td', { class: 'nw' }, ev.placements.map(p => h('div', null, placementText(sy, ev, p), p.locked ? lockIcon() : null)),
               ev.placements.length < want ? h('span', { class: 'badge warn' }, ev.placements.length ? `falta${want - ev.placements.length > 1 ? 'm' : ''} ${want - ev.placements.length}` : 'a definir') : null,
-              bad ? h('span', { class: 'badge hard', style: { marginLeft: '4px' } }, 'conflito') : null),
+              null),
             h('td', null, rulesBadge(ev.rules)),
             h('td', null, h('div', { class: 'actions' },
               btn('Excluir', () => deleteEvent(ev), 'sm danger'), btn('Editar', () => editEvent(ev), 'sm'))));
+          if (!problems.length) return row;
+          // Conflicts get a row of their own under the event, across the whole table.
+          return [row, h('tr', { class: 'issue-row' }, h('td', { colspan: 8 },
+            h('div', { class: 'issue-box', onclick: () => editEvent(ev), title: 'Abrir o evento' },
+              h('strong', null, plural(problems.reduce((k, i) => k + i.messages.length, 0), 'conflito', 'conflitos')),
+              h('ul', null, problems.flatMap(i => i.messages.map(m => h('li', null,
+                problems.length > 1 || !isOnceEv(ev) ? h('span', { class: 'when' }, placementText(sy, ev, { weekday: i.weekday, timeSlotId: i.timeSlotId }) + ': ') : null, m)))))))];
         }))) : emptyState('Nenhum evento cadastrado. Eventos, como reuniões e assembleias, ocupam o horário dos professores, das turmas e do espaço.',
           btn('+ Novo evento', () => editEvent(), 'primary')));
   }
@@ -3195,11 +3247,24 @@ const SAMPLE_DATA = {
     const allOrNone = (list, ids) => h('span', { class: 'row', style: { gap: '6px' } },
       btn('Todos', () => { ids.splice(0, ids.length, ...list.map(x => x.id)); renderModals(); }, 'sm ghost'),
       btn('Nenhum', () => { ids.splice(0); renderModals(); }, 'sm ghost'));
+    const evalOf = p => E.evaluateEventPlacement(data, sy.id, d, p, d.placements.filter(x => x !== p));
+    const whenOf = p => { const tm = E.eventTimes(sy, d, p.timeSlotId); const t = tm ? `${tm.start}–${tm.end}` : ''; return isOnceEv(d) ? `${d.date ? fmtDate(d.date) + ' · ' : ''}${t}` : `${E.weekdayName(p.weekday)} · ${t}`; };
+    // All conflicts of the placements, in a panel of their own at the top of the editor.
+    const conflictsPanel = () => {
+      const groups = d.placements.map(p => ({ p, res: evalOf(p) })).filter(x => !x.res.ok);
+      if (!groups.length) return null;
+      const n = groups.reduce((k, x) => k + x.res.hard.length, 0);
+      return h('section', { class: 'form-panel danger' },
+        h('div', { class: 'form-panel-head' }, h('h3', null, 'Conflitos'), h('span', { class: 'badge hard' }, n)),
+        groups.map(({ p, res }) => h('div', { class: 'conflict-group' },
+          h('strong', null, whenOf(p)),
+          h('ul', null, res.hard.map(v => h('li', null, v.message))))));
+    };
     const placementRow = (p, i) => {
       const cal = calOf();
-      const res = E.evaluateEventPlacement(data, sy.id, d, p, d.placements.filter(x => x !== p));
+      const res = evalOf(p);
       const starts = E.lessonSlots(cal.timeSlots).filter(t => (E.eventTimes(sy, d, t.id) || {}).fits || t.id === p.timeSlotId);
-      return h('div', { class: 'ev-place' },
+      return h('div', { class: 'ev-place' + (res.ok ? '' : ' bad') },
         h('div', { class: 'row' },
           isOnceEv(d) ? null : selectEl(cal.weekdays.map(w => ({ value: String(w), label: E.weekdayName(w) })), String(p.weekday), v => { p.weekday = Number(v); renderModals(); }),
           selectEl(starts.map(t => { const tm = E.eventTimes(sy, d, t.id); return { value: t.id, label: tm ? `${tm.start}–${tm.end}` : t.start }; }), p.timeSlotId, v => { p.timeSlotId = v; renderModals(); }),
@@ -3209,15 +3274,15 @@ const SAMPLE_DATA = {
           isOnceEv(d) && res.ok && (res.displaced || res.withTa) ? h('span', { class: 'muted small' }, [
             res.displaced ? `substitui ${plural(res.displaced, 'aula', 'aulas')} das turmas` : '',
             res.withTa ? `${plural(res.withTa, 'aula', 'aulas')} com TA` : ''].filter(Boolean).join(' · ')) : null,
-          res.ok ? h('span', { class: 'badge ok' }, 'sem conflitos') : null,
-          iconBtn('×', () => { d.placements.splice(i, 1); renderModals(); }, 'Remover')),
-        res.ok ? null : h('ul', { class: 'ev-problems' }, res.hard.map(v => h('li', null, v.message))));
+          res.ok ? h('span', { class: 'badge ok' }, 'sem conflitos') : h('span', { class: 'badge hard' }, plural(res.hard.length, 'conflito', 'conflitos')),
+          iconBtn('×', () => { d.placements.splice(i, 1); renderModals(); }, 'Remover')));
     };
     openModal({
       title: existing ? `Evento: ${existing.name}` : 'Novo evento', size: 'lg',
       body: () => {
         const cal = calOf();
         return h('div', null,
+          conflictsPanel(),
           formPanel('Evento', null,
             h('div', { class: 'row', style: { alignItems: 'flex-end', gap: '14px' } },
               h('div', { style: { flex: 1 } }, field('Nome', textInput(d, 'name', { placeholder: 'Ex.: Reunião pedagógica', style: { width: '100%' } }))),
@@ -3258,6 +3323,7 @@ const SAMPLE_DATA = {
         if (!d.classIds.length && !d.teacherIds.length) return toast('Escolha as turmas ou os professores do evento.', 'error');
         d.name = d.name.trim();
         d.placements = d.placements.filter(p => (E.eventTimes(sy, d, p.timeSlotId) || {}).fits).slice(0, want());
+        if (d.placements.some(p => !evalOf(p).ok) && !confirm('Este evento tem conflitos. Salvar mesmo assim?')) return;
         upsert(data.events, d); closeModal(); commit('Evento salvo');
       }, 'primary')],
     });
@@ -3944,7 +4010,7 @@ const SAMPLE_DATA = {
   function lessonBox(a, line2, isIssue, onclick, draggable = false, heading = null) {
     const s = find(data.subjects, a.subjectId);
     const color = s ? s.color : '#999';
-    const title = (isIssue ? 'Há conflitos nesta aula. ' : '') + (draggable ? 'Clique para editar ou arraste para mover.' : 'Clique para editar.');
+    const title = (isIssue ? 'Há conflitos nesta aula. ' : '') + (draggable ? 'Clique para editar ou arraste para mover (a aula movida fica fixada).' : 'Clique para editar.');
     return h('div', { class: 'lesson' + (isIssue ? ' issue' : ''), style: { background: tint(color), borderLeftColor: color }, onclick, title,
       draggable: draggable ? 'true' : null, 'data-alloc': draggable ? a.id : null },
       a.locked ? lockIcon() : null,
@@ -4070,7 +4136,8 @@ const SAMPLE_DATA = {
   }
 
   // ------------------------------------------------------------ drag and drop of lessons
-  const dndIdle = () => 'Arraste uma aula para um horário livre ou sobre outra para trocá-las. Aulas movidas ficam fixadas.';
+  // The bar is empty while nothing is dragged; it shows the feedback of a drag (and the grid stamp).
+  const dndIdle = () => '';
   function enableDragAndDrop(grid, bar, sy, cls) {
     const table = grid.querySelector('table');
     const ts = timeSlotMap(sy);
@@ -4292,6 +4359,12 @@ const SAMPLE_DATA = {
     }, 30);
   }
 
+  // Dated events that will take the lesson's room on some days (shown in the lesson and Flex editors).
+  function datedClashAlert(list) {
+    if (!list.length) return null;
+    return h('div', { class: 'alert warn', style: { marginTop: '10px' } }, h('strong', null, 'Em datas específicas:'),
+      h('ul', null, list.map(x => h('li', null, `${fmtDate(x.date)}: ${x.event} usa ${x.room} neste horário`))));
+  }
   function openAllocationEditor(sy, classId, weekday, timeSlotId, allocationId) {
     const cls = find(data.classes, classId);
     const ts = timeSlotMap(sy).get(timeSlotId);
@@ -4336,7 +4409,8 @@ const SAMPLE_DATA = {
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), 'Fixar esta aula (mantida ao gerar novamente)'),
           ev ? (ev.ok
             ? h('div', { class: 'alert ok' }, 'Nenhuma restrição obrigatória violada.' + (ev.preference ? ` Regras de preferência: ${ev.preference > 0 ? '+' : ''}${ev.preference}.` : ''))
-            : h('div', { class: 'alert warn' }, h('strong', null, 'Atenção — restrições violadas:'), h('ul', null, ev.hard.map(x => h('li', null, x.message))))) : null);
+            : h('div', { class: 'alert warn' }, h('strong', null, 'Atenção — restrições violadas:'), h('ul', null, ev.hard.map(x => h('li', null, x.message))))) : null,
+          d.subjectId ? datedClashAlert(E.datedRoomClashes(data, sy.id, classId, weekday, timeSlotId, [d.subjectId])) : null);
       },
       footer: () => [
         existing ? btn('Remover aula', () => {
@@ -4421,7 +4495,8 @@ const SAMPLE_DATA = {
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.locked, onchange: e => { d.locked = e.target.checked; } }), 'Fixar (mantido ao gerar novamente)')),
           d.items.length ? (total
             ? h('div', { class: 'alert warn', style: { marginTop: '10px' } }, `${plural(total, 'conflito', 'conflitos')} neste horário.`)
-            : h('div', { class: 'alert ok', style: { marginTop: '10px' } }, 'Nenhum conflito.')) : null);
+            : h('div', { class: 'alert ok', style: { marginTop: '10px' } }, 'Nenhum conflito.')) : null,
+          datedClashAlert(E.datedRoomClashes(data, sy.id, classId, d.slot.weekday, d.slot.timeSlotId, d.items.map(i => i.subjectId))));
       },
       footer: () => [
         existing ? btn('Remover Flex', () => {
@@ -4498,6 +4573,7 @@ const SAMPLE_DATA = {
         h('span', { style: { '--c': '#fff0dc' } }, 'dia letivo (nº de aulas)'),
         h('span', { style: { '--c': '#fde2e1' } }, 'feriado / recesso'),
         h('span', { style: { '--c': '#ebe2fa' } }, 'evento'),
+        datedIssues.length ? h('span', { class: 'lg-conflict' }, 'conflito') : null,
         h('span', { style: { '--c': '#fff' } }, 'sem aula'),
         sy.calendars.length > 1 ? h('em', { class: 'badge soft cal-pill', title: 'Calendário seguido pela turma' }, clsCal.name) : null),
       h('div', { class: 'months-scroll', 'data-scroll-key': 'annual-months' },
@@ -4543,9 +4619,17 @@ const SAMPLE_DATA = {
       const kind = d.isSchoolDay ? 'school' : d.holiday && clsCal.weekdays.includes(d.weekday) ? 'holiday' : 'off';
       const live = d.lessons.filter(l => !l.cancelledBy).length;
       const once = (d.events || []).filter(e => e.date);
-      return h('div', { class: `day ${kind}${d.date === ui.annualDate ? ' sel' : ''}${once.length ? ' event' : ''}`,
+      const bad = datedIssues.some(i => i.date === d.date) || d.lessons.some(l => l.roomTakenBy);
+      return h('div', { class: `day ${kind}${d.date === ui.annualDate ? ' sel' : ''}${once.length ? ' event' : ''}${bad ? ' conflict' : ''}`,
         title: [d.holiday, d.isSchoolDay ? `${live} aulas` : '', ...once.map(e => e.name)].filter(Boolean).join(' · '),
         onclick: () => select(d.date) }, h('b', null, n), d.isSchoolDay ? h('i', null, live) : null);
+    }
+    // Highlighted note under a lesson or event of the day: kind '' (neutral), 'ta' or 'bad'.
+    function dayFlag(kind, label, text) { return h('div', { class: 'day-flag ' + kind }, h('b', null, label), h('span', null, text)); }
+    function roomOfLesson(l) {
+      const ids = [l, ...(l.items || [])].map(x => (find(data.subjects, x.subjectId) || {}).roomId).filter(Boolean);
+      const r = ids.map(id => find(data.rooms, id)).find(Boolean);
+      return r ? r.name : 'Espaço';
     }
     function dayDetail(d) {
       const at = new Date(`${d.date}T12:00:00Z`);
@@ -4562,16 +4646,21 @@ const SAMPLE_DATA = {
           h('button', { class: 'day-nav', disabled: !next, title: 'Próximo dia letivo', 'aria-label': 'Próximo dia letivo', onclick: () => go(next) }, chevron('M6 3l5 5-5 5'))),
         d.holiday ? h('div', { class: 'alert error' }, d.holiday) : null,
         d.lessons.length || (d.events || []).length ? h('div', { class: 'day-lessons' }, [
-          ...d.lessons.map(l => ({ start: l.timeSlot.start, el: h('div', { class: 'day-lesson' + (l.cancelledBy ? ' cancelled' : '') },
+          ...d.lessons.map(l => ({ start: l.timeSlot.start, el: h('div', { class: 'day-lesson' + (l.cancelledBy ? ' cancelled' : '') + (l.roomTakenBy ? ' is-bad' : l.teacherAway ? ' is-ta' : '') },
             h('span', { class: 'time' }, `${l.timeSlot.start}–${l.timeSlot.end}`),
             h('div', null, subjectTag(l.subjectId),
               h('div', { class: 'who' }, isFlex(l) ? flexSummary(l) : l.teacherId ? nameOf(data.teachers, l.teacherId) : 'sem professor'),
-              l.cancelledBy ? h('div', { class: 'note' }, `Não acontece: ${l.cancelledBy}`) : null,
-              l.teacherAway ? h('div', { class: 'note' }, `Aula com TA: ${(l.awayTeacherIds || []).map(id => nameOf(data.teachers, id)).join(', ')} em ${l.teacherAway}`) : null,
-              l.roomTakenBy ? h('div', { class: 'note bad' }, `Conflito: espaço ocupado por ${l.roomTakenBy}`) : null)) })),
-          ...(d.events || []).map(e => ({ start: e.start, el: h('div', { class: 'day-lesson' },
-            h('span', { class: 'time' }, `${e.start}–${e.end}`),
-            h('div', null, eventTag(find(data.events, e.eventId) || { name: e.name, color: e.color }), h('div', { class: 'who' }, !e.date ? 'Evento semanal' : e.mine ? 'Evento nesta data' : 'Evento dos professores'))) })),
+              l.cancelledBy ? dayFlag('', 'Não acontece', `a turma está em ${l.cancelledBy}`) : null,
+              l.teacherAway ? dayFlag('ta', 'Com TA', `${(l.awayTeacherIds || []).map(id => nameOf(data.teachers, id)).join(', ')} ${(l.awayTeacherIds || []).length > 1 ? 'estão' : 'está'} em ${l.teacherAway}`) : null,
+              l.roomTakenBy ? dayFlag('bad', 'Conflito', `${l.roomTakenBy} usa ${roomOfLesson(l)} neste horário`) : null)) })),
+          ...(d.events || []).map(e => {
+            const probs = e.date ? datedIssues.filter(i => i.eventId === e.eventId && i.date === d.date).flatMap(i => i.messages) : [];
+            return { start: e.start, el: h('div', { class: 'day-lesson' + (probs.length ? ' is-bad' : '') },
+              h('span', { class: 'time' }, `${e.start}–${e.end}`),
+              h('div', null, eventTag(find(data.events, e.eventId) || { name: e.name, color: e.color }),
+                h('div', { class: 'who' }, !e.date ? 'Evento semanal' : e.mine ? 'Evento nesta data' : 'Evento dos professores'),
+                probs.map(m => dayFlag('bad', 'Conflito', m)))) };
+          }),
         ].sort((a, b) => E.toMinutes(a.start) - E.toMinutes(b.start)).map(x => x.el))
           : (d.holiday ? null : h('p', { class: 'muted' }, 'Sem aulas neste dia.')));
     }
