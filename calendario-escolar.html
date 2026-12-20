@@ -236,20 +236,25 @@
   .list-scroll { flex: 1; min-height: 0; overflow: auto; }
   .list-card table.data { box-shadow: none; border: 0; border-radius: 0; overflow: visible; }
   .list-card table.data thead th { position: sticky; top: 0; z-index: 1; box-shadow: 0 1px 0 var(--border); }
-  .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 14px; border-top: 1px solid var(--border); background: #fbfbfe; font-size: 12px; color: var(--muted); }
+  .list-foot { flex: none; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 14px; border-top: 1px solid var(--border); background: #fbfbfe; font-size: 12px; color: var(--muted); }
   .list-foot .legend { margin: 0; }
   .legend .lg-sep { margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--border); }
-  .list-meta { display: flex; align-items: center; gap: 14px; }
-  .list-pager { display: flex; align-items: center; gap: 10px; }
-  .pager-size { display: inline-flex; align-items: center; gap: 6px; } .list-pager select { font-size: 12px; padding: 3px 6px; }
+  .list-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .list-count { font-weight: 600; color: var(--text); }
+  .list-pager { display: flex; align-items: center; gap: 20px; color: var(--muted); }
+  .pager-size { display: inline-flex; align-items: center; gap: 8px; } .list-pager select { font-size: 14px; padding: 6px 10px; }
   .pager-nav { display: inline-flex; align-items: center; gap: 6px; }
-  .pager-nav .btn { min-width: 28px; padding: 2px 8px; font-size: 14px; line-height: 1.2; }
-  .th-in { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-  .th-arrow { font-size: 8px; opacity: 0; } th.sortable:hover .th-arrow { opacity: .35; } th.sorted .th-arrow { opacity: 1; color: var(--eleva-orange-dark); }
-  .th-filter { background: none; border: 0; padding: 2px; width: 18px; height: 18px; border-radius: 4px; cursor: pointer; color: #b9b6c9; display: inline-flex; }
-  .th-filter svg { width: 12px; height: 12px; margin: auto; } .th-filter:hover { color: var(--muted); background: #eeedf5; }
-  .th-filter.on { color: #fff; background: var(--eleva-orange); }
+  .pager-nav .btn { width: 36px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .pg-ico, .pg-ico svg { display: block; width: 16px; height: 16px; } .pg-ico path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pager-pos { margin: 0 8px; white-space: nowrap; } .pager-pos strong { color: var(--text); }
+  .th-in { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .th-arrow { display: inline-flex; } .th-arrow svg { width: 9px; height: 14px; fill: currentColor; } .th-arrow path { opacity: .28; }
+  th.sortable:hover .th-arrow path { opacity: .5; }
+  .th-arrow.asc .up, .th-arrow.desc .down { opacity: 1; fill: var(--eleva-orange-dark); }
+  .th-filter { background: none; border: 0; padding: 0; width: 22px; height: 22px; border-radius: 5px; cursor: pointer; color: inherit; display: inline-flex; }
+  .th-filter svg { width: 14px; height: 14px; margin: auto; opacity: .4; } .th-filter:hover { background: #efecf5; } .th-filter:hover svg { opacity: .8; }
+  .th-filter.on { color: #fff; background: var(--eleva-orange); } .th-filter.on svg { opacity: 1; }
   .list-popover { position: fixed; z-index: 60; min-width: 200px; max-width: 300px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(20,18,40,.16); padding: 8px 0; }
   .list-popover .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 12px 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
   .list-popover .pop-list { max-height: 300px; overflow: auto; padding: 6px 0; }
@@ -2748,7 +2753,11 @@ const SAMPLE_DATA = {
   // box keeps the focus. The state of each list lives in ui.listFilters[key] while the page is open.
   const plainText = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const PAGE_SIZES = [10, 25, 50, 100];
-  const FUNNEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h17l-6.5 7.6V19l-4 1.8v-8.2z" fill="currentColor"/></svg>';
+  const FUNNEL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.6 5.4V13l-2.8 1.3V8.4z" fill="currentColor"/></svg>';
+  const pagerIcon = d => { const el = h('span', { class: 'pg-ico' }); el.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`; return el; };
+  const PG = { first: 'M12 3.5L7.5 8l4.5 4.5M7.5 3.5L3 8l4.5 4.5', prev: 'M10 3.5L5.5 8l4.5 4.5', next: 'M6 3.5L10.5 8 6 12.5', last: 'M4 3.5L8.5 8 4 12.5M8.5 3.5L13 8l-4.5 4.5' };
+  // Two stacked triangles; the CSS colors the one of the current direction.
+  const SORT_SVG = '<svg viewBox="0 0 10 16" aria-hidden="true"><path class="up" d="M5 2l4 5H1z"/><path class="down" d="M5 14L1 9h8z"/></svg>';
   const byValue = (a, b) => typeof a === 'number' && typeof b === 'number' ? a - b
     : String(a ?? '').localeCompare(String(b ?? ''), 'pt', { numeric: true, sensitivity: 'base' });
   let listPopover = null;
@@ -2796,11 +2805,12 @@ const SAMPLE_DATA = {
           h('span', { class: 'th-in' },
             c.sort ? h('button', { class: 'th-sort', onclick: () => {
               st.sort = !sorted ? { col: c.id, dir: 1 } : sorted === 1 ? { col: c.id, dir: -1 } : null; refresh(); } },
-              c.label, h('span', { class: 'th-arrow' }, sorted === 1 ? '▲' : sorted === -1 ? '▼' : '▲')) : c.label,
+              c.label, h('span', { class: 'th-arrow' + (sorted === 1 ? ' asc' : sorted === -1 ? ' desc' : '') })) : c.label,
             c.filter ? h('button', { class: 'th-filter' + (active ? ' on' : ''), title: `Filtrar por ${(c.title || c.label).toLowerCase()}`,
               onclick: e => openFilter(c, e.currentTarget) }) : null));
       }));
       head.querySelectorAll('.th-filter').forEach(b => { b.innerHTML = FUNNEL_SVG; });
+      head.querySelectorAll('.th-arrow').forEach(b => { b.innerHTML = SORT_SVG; });
     }
     function refresh() {
       const words = plainText(st.q).split(/\s+/).filter(Boolean);
@@ -2820,12 +2830,14 @@ const SAMPLE_DATA = {
       const range = shown.length > size ? `${from + 1}–${from + slice.length} de ` : '';
       count.textContent = shown.length === o.items.length ? range + all : `${range}${shown.length} (de ${all})`;
       const go = p => () => { st.page = p; refresh(); tbody.closest('.list-scroll').scrollTop = 0; };
-      pager.replaceChildren(...(o.items.length > PAGE_SIZES[0] ? [
+      pager.replaceChildren(
         h('label', { class: 'pager-size' }, 'Por página', selectEl(PAGE_SIZES.map(n => ({ value: n, label: String(n) })), size, v => { ui.listPageSize = +v; st.page = 0; refresh(); })),
-        pages > 1 ? h('span', { class: 'pager-nav' },
-          h('button', { class: 'btn sm', disabled: st.page === 0, onclick: go(st.page - 1), title: 'Página anterior' }, '‹'),
-          h('span', null, `${st.page + 1} / ${pages}`),
-          h('button', { class: 'btn sm', disabled: st.page >= pages - 1, onclick: go(st.page + 1), title: 'Próxima página' }, '›')) : ''] : []));
+        h('span', { class: 'pager-nav' },
+          h('button', { class: 'btn', disabled: st.page === 0, onclick: go(0), title: 'Primeira página' }, pagerIcon(PG.first)),
+          h('button', { class: 'btn', disabled: st.page === 0, onclick: go(st.page - 1), title: 'Página anterior' }, pagerIcon(PG.prev)),
+          h('span', { class: 'pager-pos' }, 'Página ', h('strong', null, st.page + 1), ` de ${pages}`),
+          h('button', { class: 'btn', disabled: st.page >= pages - 1, onclick: go(st.page + 1), title: 'Próxima página' }, pagerIcon(PG.next)),
+          h('button', { class: 'btn', disabled: st.page >= pages - 1, onclick: go(pages - 1), title: 'Última página' }, pagerIcon(PG.last))));
       search.classList.toggle('on', !!st.q);
       clear.hidden = !(st.q || active.length);
     }
@@ -2833,9 +2845,9 @@ const SAMPLE_DATA = {
     return h('section', { class: 'list-page' },
       h('div', { class: 'cal-toolbar card list-toolbar' }, search, clear, h('span', { class: 'spacer' }), btn(o.addLabel, o.onAdd, 'primary')),
       h('div', { class: 'card list-card' },
+        h('div', { class: 'list-bar' }, count, pager),
         h('div', { class: 'list-scroll', onscroll: closeListPopover }, h('table', { class: 'data' }, h('thead', null, head), tbody)),
-        h('div', { class: 'list-foot' }, o.legend && o.legend.length ? h('div', { class: 'legend' }, o.legend) : h('span', null),
-          h('span', { class: 'list-meta' }, count, pager))));
+        h('div', { class: 'list-foot' }, o.legend && o.legend.length ? h('div', { class: 'legend' }, o.legend) : h('span', null))));
   }
   // Legend items, the same in every screen: a color swatch (as in the Calendário), or an icon.
   const swatch = (color, text, cls = '') => h('span', { class: cls, style: { '--c': color } }, text);

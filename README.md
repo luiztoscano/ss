@@ -14,7 +14,7 @@ A identidade visual segue a da Escola Eleva: laranja `#f69324` / `#df7d27` / âm
 
    - **Ordenar:** clique no título da coluna (crescente, decrescente, sem ordem).
    - **Filtrar:** o funil ao lado do título abre os valores existentes na coluna. Marque um ou mais; o funil ativo fica laranja e *Limpar filtros* desfaz a pesquisa e todos os filtros.
-   - **Paginar:** o rodapé tem a contagem (ex.: "1–10 de 16 professores"), *Por página* (10, 25, 50, 100) e as setas de página. A legenda fica à esquerda: cores das matérias normais, eletivas e agrupadoras, e os símbolos da tela.
+   - **Paginar:** a barra acima do cabeçalho tem a contagem (ex.: "1–10 de 16 professores"), *Por página* (10, 25, 50, 100) e os botões de primeira, anterior, próxima e última página. O cabeçalho e o rodapé da tabela ficam fixos; só as linhas rolam. A legenda fica no rodapé: cores das matérias normais, eletivas e agrupadoras, e os símbolos da tela.
 
    O título de cada coluna mostra, ao passar o mouse, a descrição completa (ex.: *Aulas/sem.*: aulas por semana somando todas as turmas).
 
