@@ -380,7 +380,6 @@
   .lesson .lock { position: absolute; right: 6px; top: 5px; width: 15px; height: 15px; margin: 0; color: var(--eleva-ink); }
   .lesson.issue { box-shadow: 0 0 0 2px var(--danger); }
   .lesson.event { border-left-style: dashed; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 6px, transparent 6px 12px) !important; }
-  .ev-kind .field { margin-bottom: 0; }
   .field-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 6px; }
   .field-head label { font-weight: 600; font-size: 13px; }
   .form-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: #fcfcfe; margin-top: 10px; }
@@ -403,10 +402,29 @@
   table.class-subjects td select { min-width: 220px; }
   table.class-subjects .in-group { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
   .form-panel input[type=color] { height: 38px; width: 46px; padding: 3px; }
-  .ev-places { margin-top: 12px; }
-  .ev-places:empty { display: none; }
-  .ev-place { background: #fff; }
-  .ev-place { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+  .ev-when { display: flex; flex-direction: column; }
+  .ev-line { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 16px; padding: 9px 0; }
+  .ev-line + .ev-line { border-top: 1px solid var(--border); }
+  .ev-label { font-weight: 600; font-size: 13px; line-height: 38px; }
+  .ev-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; }
+  .ev-num { width: 68px; }
+  .ev-days { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ev-day { min-width: 48px; height: 34px; padding: 0 10px; border: 1.5px solid var(--border); border-radius: 999px; background: #fff; cursor: pointer; font: 600 13px var(--font-body); }
+  .ev-day:hover { border-color: var(--eleva-peach); }
+  .ev-day.on { background: var(--eleva-orange); border-color: var(--eleva-orange); color: #fff; }
+  .ev-places { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ev-place { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; }
+  .ev-weekday { width: 104px; font-size: 13.5px; }
+  .ev-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; }
+  .ev-dates { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+  .ev-dates .chip { padding: 2px 10px; font: 400 12.5px var(--font-body); }
+  .ev-dates .chip.skipped { color: var(--muted); text-decoration: line-through; background: transparent; border-style: dashed; }
+  .ev-dates .chip:disabled { opacity: .55; cursor: default; }
+  .ev-exception { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; border: 1.5px solid var(--border); border-radius: 999px; background: #fff; font-size: 13px; white-space: nowrap; }
+  .ev-exception.idle { color: var(--muted); text-decoration: line-through; }
+  .ev-summary { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding: 10px 14px; border-radius: 10px; background: #fff5e8; font-size: 13px; }
+  .ev-summary span { color: var(--muted); font-size: 12.5px; }
+  @media (max-width: 640px) { .ev-line { grid-template-columns: 1fr; } .ev-label { line-height: 1.4; } }
   .ev-place.bad { border-color: #e7a9a3; box-shadow: inset 3px 0 0 #d0453a; }
   .form-panel.danger { background: #fdf3f2; border-color: #f0c4c0; }
   .form-panel.danger h3 { color: #a61e1e; }
@@ -950,13 +968,69 @@ const Engine = (() => {
 
   // ---------------------------------------------------------------- events
   // An event (meeting, assembly…) takes the time of its teachers, of its classes and of its room.
-  // A weekly event repeats every week at its placements [{ weekday, timeSlotId, locked }], perWeek of them;
-  // a one-off event (recurrence 'once') happens on its date, at placements [{ timeSlotId, locked }] (one).
+  // recurrence:
+  //   'once'     on `date`, at placements [{ timeSlotId, locked }] (one);
+  //   'weekly'   every `interval` weeks at its placements [{ weekday, timeSlotId, locked }], perWeek of them;
+  //   'monthly'  every `interval` months, on the day given by `monthly`, at placements [{ timeSlotId, locked }] (one).
+  // Weekly and monthly events may be limited to a period (`date` to `until`, '' = the whole school year) and skip
+  // `excludedDates`. An event of every week of the whole year holds its time in the weekly grid; all the others are
+  // "dated" (isDated): they live on their dates only, apart from the grid. On an excluded date, an event of the grid
+  // does not happen: its time stays empty in the grid, free for dated events.
   // A placement starts at a time slot of the event's calendar and takes `duration` lesson slots in a row.
   const eventsOfYear = (data, syId) => (data.events || []).filter(e => e.schoolYearId === syId);
   const weekdayOfDate = date => ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
   const eventCal = (st, ev) => st.calById.get(ev.calendarId) || st.calendars[0];
   const isOnce = ev => ev.recurrence === 'once';
+  const intervalOf = ev => Math.max(1, Number(ev.interval) || 1);
+  const isDated = ev => (ev.recurrence || 'weekly') !== 'weekly' || intervalOf(ev) > 1 || !!ev.date || !!ev.until;
+  // Placements the event needs.
+  const placementsWanted = ev => (ev.recurrence || 'weekly') === 'weekly' ? Math.max(1, Number(ev.perWeek) || 1) : 1;
+  const DAY_MS = 86400000;
+  // Dates of an event (of its placements on `weekday`, for a weekly one), in order: [{ date, skip }]. skip says why it
+  // does not happen: 'holiday' (with `reason`), 'noSchool' (no lessons on that weekday) or 'excluded' (by the user).
+  // A one-off event never skips its date: a holiday there is a problem to report.
+  function eventDates(schoolYear, ev, weekday = null) {
+    if (isOnce(ev)) return ev.date ? [{ date: ev.date, skip: null }] : [];
+    const cals = schoolYear.calendars || [];
+    const cal = cals.find(c => c.id === ev.calendarId) || cals[0];
+    const first = Date.parse(`${schoolYear.startDate}T00:00:00Z`), last = Date.parse(`${schoolYear.endDate}T00:00:00Z`);
+    if (!cal || isNaN(first) || isNaN(last)) return [];
+    const from = Math.max(first, ev.date ? Date.parse(`${ev.date}T00:00:00Z`) : first);
+    const to = Math.min(last, ev.until ? Date.parse(`${ev.until}T00:00:00Z`) : last);
+    const iso = t => new Date(t).toISOString().slice(0, 10);
+    const step = intervalOf(ev);
+    const times = [];
+    if (ev.recurrence === 'monthly') {
+      const m = ev.monthly || { by: 'day', day: 1 };
+      const a = new Date(from);
+      for (let k = 0; ; k += step) {
+        const y = a.getUTCFullYear(), mo = a.getUTCMonth() + k;
+        if (Date.UTC(y, mo, 1) > to) break;
+        const days = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+        let day;
+        if (m.by === 'weekday') {
+          const lead = (Number(m.weekday) - weekdayOfDate(iso(Date.UTC(y, mo, 1))) + 7) % 7;
+          day = 1 + lead + 7 * (m.ordinal === -1 ? Math.floor((days - 1 - lead) / 7) : m.ordinal - 1);
+        } else day = Math.min(days, m.day); // the 31st of a shorter month is its last day
+        const t = Date.UTC(y, mo, day);
+        if (t >= from && t <= to) times.push(t);
+      }
+    } else {
+      // Weeks count from the one (Monday to Sunday) where the period starts.
+      const monday = from - (weekdayOfDate(iso(from)) - 1) * DAY_MS;
+      for (let t = monday + (Number(weekday) - 1) * DAY_MS; t <= to; t += 7 * step * DAY_MS) if (t >= from) times.push(t);
+    }
+    const weekdays = (cal.weekdays || []).map(Number);
+    return times.map(t => {
+      const date = iso(t);
+      const hol = (cal.holidays || []).find(h => h.date && date >= h.date && date <= (h.endDate || h.date));
+      if (!weekdays.includes(weekdayOfDate(date))) return { date, skip: 'noSchool' };
+      if (hol) return { date, skip: 'holiday', reason: hol.description || 'Feriado' };
+      return { date, skip: skipsDate(ev, date) ? 'excluded' : null };
+    });
+  }
+  const skipsDate = (ev, date) => !!ev && (ev.excludedDates || []).includes(date);
+  const placementDates = (schoolYear, ev, p) => eventDates(schoolYear, ev, p.weekday).filter(x => !x.skip).map(x => x.date);
   // Lesson slots the event takes from timeSlotId on; null when they do not fit (end of the day, a break).
   function eventSpan(st, ev, timeSlotId) {
     const cal = eventCal(st, ev);
@@ -1006,7 +1080,7 @@ const Engine = (() => {
     const i = st.eventsPlaced.indexOf(o);
     if (i >= 0) st.eventsPlaced.splice(i, 1);
   }
-  // o: { eventId, date, timeSlotId, locked } (one-off events live apart from the weekly grid)
+  // o: { eventId, date, timeSlotId, locked } (dated events live apart from the weekly grid)
   function placeOnce(st, o) {
     const ev = st.idx.events.get(o.eventId);
     const span = ev && eventSpan(st, ev, o.timeSlotId);
@@ -1019,12 +1093,16 @@ const Engine = (() => {
     const i = l.indexOf(o);
     if (i >= 0) l.splice(i, 1);
   }
+  // A placement of a dated event, on each of its dates.
+  function placeDated(st, ev, p) {
+    for (const date of placementDates(st.schoolYear, ev, p)) placeOnce(st, { eventId: ev.id, date, timeSlotId: p.timeSlotId, locked: !!p.locked });
+  }
   // Places the stored placements of the year's events (optionally minus one event).
   function placeStoredEvents(st, skipEventId = null) {
     for (const ev of st.idx.events.values()) {
       if (ev.id === skipEventId) continue;
       for (const p of ev.placements || []) {
-        if (isOnce(ev)) { if (ev.date) placeOnce(st, { eventId: ev.id, date: ev.date, timeSlotId: p.timeSlotId, locked: !!p.locked }); }
+        if (isDated(ev)) placeDated(st, ev, p);
         else placeEvent(st, { eventId: ev.id, weekday: Number(p.weekday), timeSlotId: p.timeSlotId, locked: !!p.locked });
       }
     }
@@ -1032,8 +1110,8 @@ const Engine = (() => {
   const TIME_FIELDS = new Set(['weekday', 'timeSlot', 'timeRange', 'slot']);
   const isTimeOnlyRule = r => [...(r.conditionGroups || []).flatMap(g => g.conditions || []), ...(r.exceptions || [])].every(c => TIME_FIELDS.has(c.field));
 
-  // Evaluates an occurrence of an event starting at timeSlotId on a weekday (weekly) or on a date (one-off).
-  // A one-off event replaces the lessons of its own classes that day: they are counted in `displaced`,
+  // Evaluates an occurrence of an event starting at timeSlotId on a weekday (grid) or on a date (dated).
+  // A dated event replaces the lessons of its own classes that day: they are counted in `displaced`,
   // not reported as clashes. Lessons its teachers give to other classes go on with a TA (`withTa`).
   // Returns { ok, hard, preference, displaced, withTa, score }.
   function evaluateEvent(st, ev, weekday, timeSlotId, date = null) {
@@ -1061,7 +1139,9 @@ const Engine = (() => {
     const onDay = date ? (st.onDate.get(date) || []).filter(o => o.eventId !== ev.id).flatMap(o => o.parts) : [];
     const what = a => a.eventId ? nm(st.idx.events, a.eventId) : `${nm(st.idx.subjects, a.subjectId)} (${nm(st.idx.classes, a.classId)})`;
     // On a date, lessons of the event's own classes are replaced, so they are no clash.
-    const clashing = list => list.filter(a => a.eventId !== ev.id && (!date || a.eventId || !own.has(a.classId)));
+    // Events of the grid that skip this date are no clash either.
+    const isOff = a => !!date && !!a.eventId && skipsDate(st.idx.events.get(a.eventId), date);
+    const clashing = list => list.filter(a => a.eventId !== ev.id && !isOff(a) && (!date || a.eventId || !own.has(a.classId)));
     let displaced = 0, withTa = 0;
     for (const tid of ev.teacherIds || []) {
       const t = st.idx.teachers.get(tid);
@@ -1091,7 +1171,7 @@ const Engine = (() => {
       const ccal = calOf(st, cid);
       const slots = ccal && ccal.weekdays.includes(weekday) ? ccal.timeSlots.filter(t => !t.reserved && toMinutes(t.start) < e && s < toMinutes(t.end)) : [];
       if (!slots.length) { add('classOutside', `${nm(st.idx.classes, cid)} não tem aula neste horário`); continue; }
-      const here = slots.flatMap(t => listAt(st.classGrid, cid, slotKey(weekday, t.id))).filter(a => a.eventId !== ev.id);
+      const here = slots.flatMap(t => listAt(st.classGrid, cid, slotKey(weekday, t.id))).filter(a => a.eventId !== ev.id && !isOff(a));
       const others = [...here.filter(a => a.eventId), ...onDay.filter(p => p.classId === cid)];
       if (others.length) add('classBusy', `${nm(st.idx.classes, cid)} já tem ${what(others[0])} neste horário`);
       const lessons = here.filter(a => !a.eventId);
@@ -1127,20 +1207,49 @@ const Engine = (() => {
     const sameDay = date ? 0 : st.eventsPlaced.filter(o => o.eventId === ev.id && o.weekday === weekday).length;
     return { ok: hard.length === 0, hard, preference, displaced, withTa, score: preference - displaced * 3 - withTa * 2 - sameDay * 2 };
   }
+  // Dates with the same message together: [{ message, code, dates }]
+  function groupByMessage(list) {
+    const out = new Map();
+    for (const x of list) {
+      if (!out.has(x.message)) out.set(x.message, { ...x, dates: [] });
+      const g = out.get(x.message);
+      if (x.date && !g.dates.includes(x.date)) g.dates.push(x.date);
+    }
+    return [...out.values()];
+  }
+  const datesText = dates => dates.slice(0, 4).map(d => `${d.slice(8)}/${d.slice(5, 7)}`).join(', ') + (dates.length > 4 ? ` e mais ${dates.length - 4}` : '');
+  // Evaluates a placement of a dated event over all of its dates. others: the event's other placements.
+  function evaluateDated(st, ev, placement, others = []) {
+    if (isOnce(ev)) return evaluateEvent(st, ev, weekdayOfDate(ev.date), placement.timeSlotId, ev.date);
+    const dates = placementDates(st.schoolYear, ev, placement);
+    const none = m => ({ ok: false, hard: [{ code: 'noDates', reason: m, message: m }], preference: 0, displaced: 0, withTa: 0, score: -1e9 });
+    if (!dates.length) return none('Nenhum dia letivo com este evento no período');
+    const found = [];
+    let preference = 0, displaced = 0, withTa = 0;
+    for (const date of dates) {
+      const r = evaluateEvent(st, ev, weekdayOfDate(date), placement.timeSlotId, date);
+      r.hard.forEach(v => found.push({ ...v, date }));
+      preference += r.preference / dates.length; displaced += r.displaced; withTa += r.withTa;
+    }
+    const hard = groupByMessage(found).map(({ dates: on, date, ...v }) => ({ ...v, message: on.length === dates.length ? v.message : `${v.message} (${datesText(on)})` }));
+    const sameDay = placement.weekday == null ? 0 : others.filter(p => Number(p.weekday) === Number(placement.weekday)).length;
+    for (const r of ev.rules || []) {
+      if (r.enabled === false || !r.action || r.action.type !== 'maxPerDay') continue;
+      const limit = Math.max(1, Number(r.action.value) || 1);
+      const m = `Regra "${r.name || 'sem nome'}" do evento: passa de ${limit} no dia`;
+      if (sameDay + 1 > limit) hard.push({ code: 'ruleMaxPerDay', reason: m, message: m });
+    }
+    return { ok: !hard.length, hard, preference, displaced, withTa, score: preference - (displaced * 3 + withTa * 2) / dates.length - sameDay * 2 };
+  }
   // Problems of an event placement against everything else stored in the school year (for the editor).
-  // ev may be a draft (unsaved); placement is { weekday, timeSlotId } or, for a one-off event, { timeSlotId }.
+  // ev may be a draft (unsaved); placement is { weekday, timeSlotId } or, for a one-off or monthly event, { timeSlotId }.
   function evaluateEventPlacement(data, schoolYearId, ev, placement, others = []) {
     const st = buildState(data, schoolYearId, { skipEventId: ev.id });
     if (!st) return { ok: false, hard: [], displaced: 0 };
     st.idx.events.set(ev.id, ev);
-    for (const p of others) {
-      if (isOnce(ev)) { if (ev.date) placeOnce(st, { eventId: ev.id, date: ev.date, timeSlotId: p.timeSlotId }); }
-      else placeEvent(st, { eventId: ev.id, weekday: Number(p.weekday), timeSlotId: p.timeSlotId });
-    }
-    if (isOnce(ev)) {
-      if (!ev.date) return { ok: false, hard: [{ code: 'noDate', message: 'Informe a data do evento' }], displaced: 0 };
-      return evaluateEvent(st, ev, weekdayOfDate(ev.date), placement.timeSlotId, ev.date);
-    }
+    if (isOnce(ev) && !ev.date) return { ok: false, hard: [{ code: 'noDate', message: 'Informe a data do evento' }], displaced: 0 };
+    if (isDated(ev)) return evaluateDated(st, ev, placement, others);
+    for (const p of others) placeEvent(st, { eventId: ev.id, weekday: Number(p.weekday), timeSlotId: p.timeSlotId });
     return evaluateEvent(st, ev, Number(placement.weekday), placement.timeSlotId);
   }
   // Start and end ("HH:MM") of an event placement, from the event's calendar.
@@ -1155,12 +1264,13 @@ const Engine = (() => {
     const holiday = d => (cal.holidays || []).some(h => h.date && d >= h.date && d <= (h.endDate || h.date));
     const out = [];
     for (const ev of data.events || []) {
-      if (ev.schoolYearId !== sy.id || ev.recurrence !== 'once' || !ev.date || !rooms.has(ev.roomId) || (ev.classIds || []).includes(classId)) continue;
-      if (weekdayOfDate(ev.date) !== Number(weekday) || holiday(ev.date)) continue;
+      if (ev.schoolYearId !== sy.id || !isDated(ev) || !rooms.has(ev.roomId) || (ev.classIds || []).includes(classId)) continue;
       for (const p of ev.placements || []) {
         const tm = eventTimes(sy, ev, p.timeSlotId);
-        if (tm && toMinutes(tm.start) < toMinutes(ts.end) && toMinutes(ts.start) < toMinutes(tm.end)) {
-          out.push({ date: ev.date, eventId: ev.id, event: ev.name, roomId: ev.roomId, room: ((data.rooms || []).find(r => r.id === ev.roomId) || {}).name || ev.roomId });
+        if (!tm || toMinutes(tm.start) >= toMinutes(ts.end) || toMinutes(ts.start) >= toMinutes(tm.end)) continue;
+        for (const date of placementDates(sy, ev, p)) {
+          if (weekdayOfDate(date) !== Number(weekday) || holiday(date)) continue;
+          out.push({ date, eventId: ev.id, event: ev.name, roomId: ev.roomId, room: ((data.rooms || []).find(r => r.id === ev.roomId) || {}).name || ev.roomId });
         }
       }
     }
@@ -1403,7 +1513,7 @@ const Engine = (() => {
   // event times were chosen freely, other event times are tried and the best result is kept.
   function generate(data, opts = {}) {
     let best = generateOnce(data, opts);
-    const free = opts.placeEvents && eventsOfYear(data, opts.schoolYearId).some(ev => (ev.placements || []).some(p => !p.locked) || (ev.placements || []).length < (ev.recurrence === 'once' ? 1 : Math.max(1, Number(ev.perWeek) || 1)));
+    const free = opts.placeEvents && eventsOfYear(data, opts.schoolYearId).some(ev => (ev.placements || []).some(p => !p.locked) || (ev.placements || []).length < placementsWanted(ev));
     const cost = r => r.report.unplaced.reduce((n, u) => n + u.missing, 0) * 10 + (r.report.forced || []).length * 3 + r.report.eventsUnplaced.length * 10;
     for (let k = 1; free && k <= 5 && cost(best) > 0; k++) {
       const r = generateOnce(data, { ...opts, seed: (opts.seed != null ? opts.seed : 12345) + k * 7919 });
@@ -1426,11 +1536,11 @@ const Engine = (() => {
     const rnd = mulberry32(opts.seed != null ? opts.seed : 12345);
     const empty = createState(data, sy);
     // Events: with opts.placeEvents (a generation of every class) unlocked placements are chosen again;
-    // otherwise every stored placement stays. Weekly ones go in before any lesson.
+    // otherwise every stored placement stays. Those of the weekly grid go in before any lesson.
     const placeEvents = !!opts.placeEvents;
     const events = eventsOfYear(data, sy.id);
     const eventWork = [];
-    for (const ev of events.filter(e => !isOnce(e))) {
+    for (const ev of events.filter(e => !isDated(e))) {
       for (const p of ev.placements || []) if (!placeEvents || p.locked) eventWork.push({ eventId: ev.id, weekday: Number(p.weekday), timeSlotId: p.timeSlotId, locked: !!p.locked });
     }
 
@@ -1611,7 +1721,7 @@ const Engine = (() => {
     if (placeEvents) {
       const stE = fresh();
       const size = ev => (ev.teacherIds || []).length + (ev.classIds || []).length * 3 + (Number(ev.duration) || 1);
-      for (const ev of events.filter(e => !isOnce(e)).sort((a, b) => size(b) - size(a))) {
+      for (const ev of events.filter(e => !isDated(e)).sort((a, b) => size(b) - size(a))) {
         const need = Math.max(1, Number(ev.perWeek) || 1) - eventWork.filter(o => o.eventId === ev.id).length;
         for (let k = 0; k < need; k++) {
           let best = null;
@@ -1785,32 +1895,38 @@ const Engine = (() => {
       allowed: req.pinned ? explainPinned(req) : null,
     })).sort((a, b) => b.pinned - a.pinned);
 
-    // One-off events go last, on their date, where they displace the fewest lessons.
+    // Dated events go last, on their dates, where they displace the fewest lessons.
     const eventPlacements = new Map();
     if (placeEvents) {
-      for (const ev of events) eventPlacements.set(ev.id, isOnce(ev) ? [] : eventWork.filter(o => o.eventId === ev.id).map(o => ({ weekday: o.weekday, timeSlotId: o.timeSlotId, locked: o.locked })));
-      for (const ev of events.filter(isOnce)) {
-        const kept = (ev.placements || []).filter(p => p.locked);
-        if (kept.length || !ev.date) {
-          eventPlacements.set(ev.id, kept.map(p => ({ timeSlotId: p.timeSlotId, locked: true })));
-          kept.forEach(p => placeOnce(st, { eventId: ev.id, date: ev.date, timeSlotId: p.timeSlotId }));
-          if (!ev.date) eventsUnplaced.push({ eventId: ev.id, missing: 1, reasons: ['O evento não tem data.'] });
-          continue;
-        }
+      const dated = events.filter(isDated);
+      for (const ev of events) eventPlacements.set(ev.id, isDated(ev) ? [] : eventWork.filter(o => o.eventId === ev.id).map(o => ({ weekday: o.weekday, timeSlotId: o.timeSlotId, locked: o.locked })));
+      const weekdayOf = p => p.weekday == null ? {} : { weekday: Number(p.weekday) };
+      for (const ev of dated) {
+        const kept = (ev.placements || []).filter(p => p.locked).map(p => ({ ...weekdayOf(p), timeSlotId: p.timeSlotId, locked: true }));
+        eventPlacements.set(ev.id, kept);
+        kept.forEach(p => placeDated(st, ev, p));
+        if (isOnce(ev) && !ev.date) eventsUnplaced.push({ eventId: ev.id, missing: 1, reasons: ['O evento não tem data.'] });
       }
-      for (const ev of events.filter(e => isOnce(e) && e.date && !(e.placements || []).some(p => p.locked))) {
-        let best = null;
-        const why = [];
-        for (const ts of eventCal(st, ev).timeSlots.filter(t => !t.reserved)) {
-          const r = evaluateEvent(st, ev, weekdayOfDate(ev.date), ts.id, ev.date);
-          if (!r.ok) { why.push(...r.hard); continue; }
-          const rank = r.score + rnd() * 0.3;
-          if (!best || rank > best.rank) best = { ts, rank };
+      for (const ev of dated.filter(e => !isOnce(e) || e.date)) {
+        const chosen = eventPlacements.get(ev.id);
+        const cal = eventCal(st, ev);
+        const options = ev.recurrence === 'weekly' ? cal.slots.map(x => ({ weekday: x.weekday, timeSlotId: x.timeSlot.id }))
+          : cal.timeSlots.filter(t => !t.reserved).map(t => ({ timeSlotId: t.id }));
+        for (let need = placementsWanted(ev) - chosen.length; need > 0; need--) {
+          let best = null;
+          const why = [];
+          for (const p of options) {
+            if (chosen.some(c => c.weekday === p.weekday && c.timeSlotId === p.timeSlotId)) continue;
+            const r = evaluateDated(st, ev, p, chosen);
+            if (!r.ok) { why.push(...r.hard); continue; }
+            const rank = r.score + rnd() * 0.3;
+            if (!best || rank > best.rank) best = { p, rank };
+          }
+          if (!best) { eventsUnplaced.push({ eventId: ev.id, missing: need, reasons: tallyReasons(why) }); break; }
+          placeDated(st, ev, best.p);
+          chosen.push({ ...best.p, locked: false });
+          eventsPlacedCount++;
         }
-        if (!best) { eventPlacements.set(ev.id, []); eventsUnplaced.push({ eventId: ev.id, missing: 1, reasons: tallyReasons(why) }); continue; }
-        placeOnce(st, { eventId: ev.id, date: ev.date, timeSlotId: best.ts.id });
-        eventPlacements.set(ev.id, [{ timeSlotId: best.ts.id, locked: false }]);
-        eventsPlacedCount++;
       }
     }
 
@@ -1849,9 +1965,13 @@ const Engine = (() => {
     if (!sy) return issues;
     const st = buildState(data, sy.id);
     for (const ev of st.idx.events.values()) {
-      if (!isOnce(ev)) continue;
-      if (!ev.date) { issues.push({ eventId: ev.id, date: null, messages: ['O evento não tem data'] }); continue; }
-      if (!(ev.placements || []).length) { issues.push({ eventId: ev.id, date: ev.date, messages: ['Falta definir o horário'] }); continue; }
+      if (!isDated(ev)) continue;
+      if (isOnce(ev) && !ev.date) { issues.push({ eventId: ev.id, date: null, messages: ['O evento não tem data'] }); continue; }
+      const lack = placementsWanted(ev) - (ev.placements || []).length;
+      if (lack > 0) issues.push({ eventId: ev.id, date: isOnce(ev) ? ev.date : null, messages: [lack === 1 ? 'Falta definir o horário' : `Faltam definir ${lack} horários`] });
+      for (const p of ev.placements || []) {
+        if (!isOnce(ev) && !placementDates(sy, ev, p).length) issues.push({ eventId: ev.id, date: null, weekday: p.weekday, timeSlotId: p.timeSlotId, messages: ['Nenhum dia letivo com este evento no período'] });
+      }
     }
     for (const [date, list] of st.onDate) {
       for (const o of [...list]) {
@@ -1900,11 +2020,10 @@ const Engine = (() => {
     }
     // Events on a date are checked in the annual calendar (validateDatedEvents), not in the weekly grid.
     for (const ev of st.idx.events.values()) {
-      if (isOnce(ev)) continue;
-      const want = isOnce(ev) ? 1 : Math.max(1, Number(ev.perWeek) || 1);
+      if (isDated(ev)) continue;
+      const want = placementsWanted(ev);
       const have = (ev.placements || []).length;
-      if (isOnce(ev) && !ev.date) issues.push({ eventId: ev.id, classId: null, pending: true, messages: ['O evento não tem data'] });
-      else if (have < want) issues.push({ eventId: ev.id, classId: null, pending: true, messages: [want - have === 1 ? 'Falta definir 1 horário' : `Faltam definir ${want - have} horários`] });
+      if (have < want) issues.push({ eventId: ev.id, classId: null, pending: true, messages: [want - have === 1 ? 'Falta definir 1 horário' : `Faltam definir ${want - have} horários`] });
     }
     for (const cls of (data.classes || []).filter(c => c.schoolYearId === sy.id)) {
       const mine = works.filter(w => w.classId === cls.id);
@@ -2000,7 +2119,7 @@ const Engine = (() => {
       byWeekday.get(wd).push({ ...a, timeSlot: ts });
     }
     for (const list of byWeekday.values()) list.sort((a, b) => toMinutes(a.timeSlot.start) - toMinutes(b.timeSlot.start));
-    // Events: weekly ones of the class on their weekdays; one-off ones on their date. A one-off event of
+    // Events: those of the weekly grid on their weekdays; dated ones on their dates. A dated event of
     // the class cancels its lessons at that time; one that takes a teacher away flags the lesson.
     const occ = [];
     for (const ev of (data.events || []).filter(e => e.schoolYearId === sy.id)) {
@@ -2008,8 +2127,8 @@ const Engine = (() => {
         const tm = eventTimes(sy, ev, p.timeSlotId);
         if (!tm) continue;
         const o = { eventId: ev.id, name: ev.name, color: ev.color, start: tm.start, end: tm.end, mine: (ev.classIds || []).includes(timetable.classId), teacherIds: ev.teacherIds || [], roomId: ev.roomId || null };
-        if (ev.recurrence === 'once') { if (ev.date) occ.push({ ...o, date: ev.date }); }
-        else if (o.mine) occ.push({ ...o, weekday: Number(p.weekday) });
+        if (isDated(ev)) placementDates(sy, ev, p).forEach(date => occ.push({ ...o, date }));
+        else if (o.mine) occ.push({ ...o, weekday: Number(p.weekday), excludedDates: ev.excludedDates || [] });
       }
     }
     const subjectsById = new Map((data.subjects || []).map(x => [x.id, x]));
@@ -2022,7 +2141,7 @@ const Engine = (() => {
       const holiday = holidayOn(date);
       const isSchoolDay = weekdays.includes(weekday) && !holiday;
       const onceToday = occ.filter(o => o.date === date);
-      const events = [...(isSchoolDay ? occ.filter(o => o.weekday === weekday) : []), ...onceToday.filter(o => o.mine)]
+      const events = [...(isSchoolDay ? occ.filter(o => o.weekday === weekday && !skipsDate(o, date)) : []), ...onceToday.filter(o => o.mine)]
         .sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
       const lessons = (isSchoolDay ? (byWeekday.get(weekday) || []) : []).map(l => {
         const cancel = onceToday.find(o => o.mine && overlapsLesson(o, l));
@@ -2172,11 +2291,14 @@ const Engine = (() => {
         id: String(e.id || uid('event')), schoolYearId: e.schoolYearId || '', name: String(e.name || 'Evento'), color: e.color || '#8a5cc2',
         roomId: e.roomId ? String(e.roomId) : null, calendarId: e.calendarId || '',
         teacherIds: (Array.isArray(e.teacherIds) ? e.teacherIds : []).map(String), classIds: (Array.isArray(e.classIds) ? e.classIds : []).map(String),
-        recurrence: e.recurrence === 'once' ? 'once' : 'weekly',
-        perWeek: Math.max(1, Number(e.perWeek) || 1), date: e.recurrence === 'once' ? String(e.date || '') : '',
+        recurrence: ['once', 'monthly'].includes(e.recurrence) ? e.recurrence : 'weekly',
+        interval: e.recurrence === 'once' ? 1 : Math.max(1, Math.round(Number(e.interval)) || 1),
+        perWeek: Math.max(1, Number(e.perWeek) || 1), date: datedBefore(e) ? '' : isoDate(e.date), until: e.recurrence === 'once' ? '' : isoDate(e.until),
+        monthly: e.recurrence === 'monthly' ? normalizeMonthly(e.monthly) : null,
+        excludedDates: e.recurrence === 'once' ? [] : (Array.isArray(e.excludedDates) ? e.excludedDates : []).map(isoDate).filter(Boolean),
         duration: Math.max(1, Number(e.duration) || 1),
-        placements: (Array.isArray(e.placements) ? e.placements : []).filter(p => p && p.timeSlotId).slice(0, e.recurrence === 'once' ? 1 : undefined)
-          .map(p => ({ ...(e.recurrence === 'once' ? {} : { weekday: Number(p.weekday) }), timeSlotId: String(p.timeSlotId), locked: !!p.locked })),
+        placements: (Array.isArray(e.placements) ? e.placements : []).filter(p => p && p.timeSlotId).slice(0, ['once', 'monthly'].includes(e.recurrence) ? 1 : undefined)
+          .map(p => ({ ...(['once', 'monthly'].includes(e.recurrence) ? {} : { weekday: Number(p.weekday) }), timeSlotId: String(p.timeSlotId), locked: !!p.locked })),
         rules: normalizeRules(e.rules),
       })),
       // Schema 1 called the weekly timetables "calendars".
@@ -2359,6 +2481,15 @@ const Engine = (() => {
   }
   // A grouping subject copied to another year keeps the copies of its members.
   const copyGroup = (group, map) => group ? { ...group, subjectIds: (group.subjectIds || []).map(id => map.get(id)).filter(Boolean) } : null;
+  const isoDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(Date.parse(d)) ? d : '';
+  // Weekly events of older files (without `interval`) had no period: a date left in them means nothing.
+  const datedBefore = e => (e.recurrence || 'weekly') === 'weekly' && e.interval === undefined;
+  // Day of a monthly event: { by: 'day', day: 1–31 } or { by: 'weekday', ordinal: 1–4 | -1 (last), weekday: 1–7 }.
+  function normalizeMonthly(m) {
+    const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return n >= lo && n <= hi ? n : def; };
+    return m && m.by === 'weekday' ? { by: 'weekday', ordinal: Number(m.ordinal) === -1 ? -1 : int(m.ordinal, 1, 4, 1), weekday: int(m.weekday, 1, 7, 1) }
+      : { by: 'day', day: int(m && m.day, 1, 31, 1) };
+  }
   const shiftYears = (date, years) => {
     if (!date || !years) return date || '';
     const [y, m, d] = date.split('-').map(Number);
@@ -2436,7 +2567,7 @@ const Engine = (() => {
       ...x, id: uid('event'), schoolYearId: id, rules: rules(x.rules),
       calendarId: calMap.get(x.calendarId) || calendars[0].id, roomId: x.roomId ? m(x.roomId) : null,
       teacherIds: (x.teacherIds || []).map(m).filter(Boolean), classIds: (x.classIds || []).map(m).filter(Boolean),
-      date: x.recurrence === 'once' ? shiftYears(x.date, years) : '',
+      date: shiftYears(x.date, years), until: shiftYears(x.until, years), excludedDates: [],
       placements: x.recurrence === 'once' ? [] : (x.placements || []).filter(p => tsMap.has(p.timeSlotId)).map(p => ({ ...p, timeSlotId: tsMap.get(p.timeSlotId) })),
     }));
     return {
@@ -2502,7 +2633,7 @@ const Engine = (() => {
     SCHEMA_VERSION, DEFAULT_GRADES, DEFAULT_SETTINGS, WEEKDAYS, ACTIONS, CONDITION_FIELDS, isGroupSubject, isGroupAlloc, groupAccepts, teachesClass, allocationLessons, evaluateFlex,
     weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, lessonSlots, slotKey,
     emptyData, indexData, matchCondition, ruleMatches, ruleAllows, createState, buildState, evaluate, evaluateMove,
-    generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, weekdayOfDate, normalizeData, normalizeRules, mergeData,
+    generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, eventDates, isDated, placementsWanted, groupByMessage, datesText, weekdayOfDate, normalizeData, normalizeRules, mergeData,
     copySchoolYearSetup, duplicateSchoolYear, shiftYears, sliceSchoolYear, calendarOfClass, nationalHolidays, normalizeSchoolCalendar,
   };
 })();
@@ -3661,11 +3792,26 @@ const SAMPLE_DATA = {
 
   // ============================================================ EVENTS
   const isOnceEv = ev => ev.recurrence === 'once';
-  const eventWhen = ev => isOnceEv(ev) ? (ev.date ? fmtDate(ev.date) : 'sem data') : ev.perWeek === 1 ? 'Toda semana' : `${ev.perWeek}× por semana`;
+  const isMonthlyEv = ev => ev.recurrence === 'monthly';
+  const ORDINALS = [[1, 'primeira'], [2, 'segunda'], [3, 'terceira'], [4, 'quarta'], [-1, 'última']];
+  // "primeiro sábado", "última quarta-feira"
+  const ordinalFor = (n, weekday) => { const w = ORDINALS.find(o => o[0] === n)[1]; return weekday >= 6 ? w.replace(/a$/, 'o') : w; };
+  function eventWhen(ev) {
+    if (isOnceEv(ev)) return ev.date ? fmtDate(ev.date) : 'sem data';
+    const n = ev.interval || 1;
+    if (isMonthlyEv(ev)) {
+      const m = ev.monthly;
+      return `${n === 1 ? 'Todo mês' : `A cada ${n} meses`}, ${m.by === 'weekday' ? `${ordinalFor(m.ordinal, m.weekday)} ${E.weekdayName(m.weekday).toLowerCase()}` : `dia ${m.day}`}`;
+    }
+    return n === 1 ? (ev.perWeek === 1 ? 'Toda semana' : `${ev.perWeek}× por semana`) : `A cada ${n} semanas${ev.perWeek > 1 ? `, ${ev.perWeek}×` : ''}`;
+  }
+  const eventPeriod = ev => isOnceEv(ev) || !(ev.date || ev.until) ? '' : [ev.date ? `de ${fmtDate(ev.date)}` : '', ev.until ? `até ${fmtDate(ev.until)}` : ''].filter(Boolean).join(' ');
+  // Dates an event of the weekly grid skips ("exceto 08/03, 15/03"); the other series list their dates in the editor.
+  const eventExceptions = ev => E.isDated(ev) || !(ev.excludedDates || []).length ? '' : `exceto ${E.datesText([...ev.excludedDates].sort())}`;
   // Lesson slots a class gives to weekly events.
-  const eventSlotsOf = (sy, classId) => eventsOf(sy).filter(ev => !isOnceEv(ev) && ev.classIds.includes(classId)).reduce((n, ev) => n + ev.perWeek * ev.duration, 0);
+  const eventSlotsOf = (sy, classId) => eventsOf(sy).filter(ev => !E.isDated(ev) && ev.classIds.includes(classId)).reduce((n, ev) => n + ev.perWeek * ev.duration, 0);
   // Weekly occurrences of the year's events, with their times: [{ ev, weekday, start, end, placement }].
-  const weeklyOccurrences = (sy, test) => eventsOf(sy).filter(ev => !isOnceEv(ev) && test(ev)).flatMap(ev => ev.placements.map(p => {
+  const weeklyOccurrences = (sy, test) => eventsOf(sy).filter(ev => !E.isDated(ev) && test(ev)).flatMap(ev => ev.placements.map(p => {
     const tm = E.eventTimes(sy, ev, p.timeSlotId);
     return tm ? { ev, weekday: Number(p.weekday), start: tm.start, end: tm.end, placement: p } : null;
   }).filter(Boolean));
@@ -3674,7 +3820,7 @@ const SAMPLE_DATA = {
   const occursIn = (o, w, t) => o.weekday === w && E.toMinutes(o.start) < E.toMinutes(t.end) && E.toMinutes(t.start) < E.toMinutes(o.end);
   const placementText = (sy, ev, p) => {
     const tm = E.eventTimes(sy, ev, p.timeSlotId);
-    return `${isOnceEv(ev) ? '' : E.weekdayShort(p.weekday) + ' '}${tm ? `${tm.start}–${tm.end}` : '?'}`;
+    return `${ev.recurrence !== 'weekly' ? '' : E.weekdayShort(p.weekday) + ' '}${tm ? `${tm.start}–${tm.end}` : '?'}`;
   };
   function eventBox(o, line2, isIssue) {
     const room = o.ev.roomId ? find(data.rooms, o.ev.roomId) : null;
@@ -3686,27 +3832,40 @@ const SAMPLE_DATA = {
 
   // A name in a comma-separated list never breaks across lines.
   const keepWhole = name => name.replace(/ /g, '\u00a0');
+  // Conflicts of the dated events, those of a series put together by message: [{ eventId, weekday, timeSlotId, messages }]
+  function datedProblems(sy) {
+    const groups = new Map();
+    for (const i of E.validateDatedEvents(data, sy.id).filter(i => i.timeSlotId)) {
+      const ev = find(data.events, i.eventId);
+      const weekday = ev.recurrence !== 'weekly' ? null : i.date ? E.weekdayOfDate(i.date) : i.weekday;
+      const key = [i.eventId, i.timeSlotId, weekday].join('|');
+      if (!groups.has(key)) groups.set(key, { eventId: i.eventId, timeSlotId: i.timeSlotId, weekday, list: [] });
+      i.messages.forEach(message => groups.get(key).list.push({ message, date: isOnceEv(ev) ? null : i.date }));
+    }
+    return [...groups.values()].map(({ list, ...g }) => ({ ...g, messages: messagesWithDates(list) }));
+  }
+  const messagesWithDates = list => E.groupByMessage(list).map(m => m.dates.length ? `${m.message} (${E.datesText(m.dates)})` : m.message);
   function viewEvents() {
     const sy = currentSchoolYear();
     if (!sy) return needYear('Eventos');
     const list = eventsOf(sy);
-    const issues = [...E.validateCalendars(data, sy.id).issues.filter(i => i.eventId), ...E.validateDatedEvents(data, sy.id).filter(i => i.date && i.timeSlotId)];
+    const issues = [...E.validateCalendars(data, sy.id).issues.filter(i => i.eventId), ...datedProblems(sy)];
     const problemsOf = ev => issues.filter(i => i.eventId === ev.id && !i.pending);
-    const missing = ev => (isOnceEv(ev) ? 1 : ev.perWeek) - ev.placements.length;
+    const missing = ev => E.placementsWanted(ev) - ev.placements.length;
     return listPage({
       key: 'events', items: list, noun: ['evento', 'eventos'], addLabel: '+ Novo', onAdd: () => editEvent(),
       empty: emptyState('Nenhum evento cadastrado. Eventos, como reuniões e assembleias, ocupam o horário dos professores, das turmas e do espaço.',
         btn('+ Novo evento', () => editEvent(), 'primary')),
       columns: [
         { label: 'Evento', sort: ev => ev.name },
-        { label: 'Quando', sort: ev => isOnceEv(ev) ? ev.date : '', filter: ev => [isOnceEv(ev) ? ['once', 'Em data'] : ['weekly', 'Toda semana']] },
+        { label: 'Quando', sort: ev => isOnceEv(ev) ? ev.date : '', filter: ev => [isOnceEv(ev) ? ['once', 'Data única'] : isMonthlyEv(ev) ? ['monthly', 'Mensal'] : ['weekly', 'Semanal']] },
         { label: 'Turmas', filter: ev => pairsOf(ev.classIds, data.classes) },
         { label: 'Professores', filter: ev => pairsOf(ev.teacherIds, data.teachers) },
         { label: 'Espaço', sort: ev => ev.roomId ? nameOf(data.rooms, ev.roomId) : '', filter: ev => ev.roomId ? [[ev.roomId, nameOf(data.rooms, ev.roomId)]] : [NONE] },
         { label: 'Horário', filterOrder: true, filter: ev => problemsOf(ev).length ? [['conflict', 'Com conflito']] : missing(ev) > 0 ? [['pending', 'A definir']] : [['ok', 'Definido']] },
         { label: 'Regras', sort: ev => ev.rules.length },
         ''],
-      text: ev => [ev.name, eventWhen(ev), ...ev.classIds.map(id => nameOf(data.classes, id)), ...ev.teacherIds.map(id => nameOf(data.teachers, id)),
+      text: ev => [ev.name, eventWhen(ev), eventPeriod(ev), ...ev.classIds.map(id => nameOf(data.classes, id)), ...ev.teacherIds.map(id => nameOf(data.teachers, id)),
         ev.roomId ? nameOf(data.rooms, ev.roomId) : ''].join(' '),
       legend: [swatch('', 'conflito', 'lg-issue'), iconLegend(lockIcon(), 'horário fixado')],
       row: ev => {
@@ -3714,7 +3873,7 @@ const SAMPLE_DATA = {
         const problems = problemsOf(ev);
         const row = h('tr', { class: problems.length ? 'has-issue' : null },
           h('td', null, eventTag(ev)),
-          h('td', { class: 'nw' }, eventWhen(ev), h('div', { class: 'muted small' }, plural(ev.duration, 'horário', 'horários') + (ev.duration > 1 ? ' seguidos' : ''))),
+          h('td', { class: 'nw' }, eventWhen(ev), [eventPeriod(ev), eventExceptions(ev)].filter(Boolean).map(t => h('div', { class: 'small' }, t)), h('div', { class: 'muted small' }, plural(ev.duration, 'horário', 'horários') + (ev.duration > 1 ? ' seguidos' : ''))),
           h('td', null, ev.classIds.length ? ev.classIds.map(id => nameOf(data.classes, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
           h('td', null, ev.teacherIds.length ? ev.teacherIds.map(id => nameOf(data.teachers, id)).sort().map(keepWhole).join(', ') : h('span', { class: 'muted' }, '—')),
           h('td', null, ev.roomId ? nameOf(data.rooms, ev.roomId) : h('span', { class: 'muted' }, '—')),
@@ -3742,16 +3901,132 @@ const SAMPLE_DATA = {
     const sy = existing ? find(data.schoolYears, existing.schoolYearId) : currentSchoolYear();
     const d = existing ? clone(existing) : {
       id: E.uid('event'), schoolYearId: sy.id, name: '', color: '#8a5cc2', roomId: null, calendarId: sy.calendars[0].id,
-      teacherIds: [], classIds: [], recurrence: 'weekly', perWeek: 1, date: '', duration: 1, placements: [], rules: [],
+      teacherIds: [], classIds: [], recurrence: 'weekly', interval: 1, perWeek: 1, date: '', until: '', monthly: null, excludedDates: [],
+      duration: 1, placements: [], rules: [],
     };
     const classes = classesOf(sy), teachers = teachersOf(sy);
     const calOf = () => sy.calendars.find(c => c.id === d.calendarId) || sy.calendars[0];
-    const want = () => isOnceEv(d) ? 1 : Math.max(1, Number(d.perWeek) || 1);
+    const want = () => E.placementsWanted(d);
+    const isWeekly = () => d.recurrence === 'weekly';
+    const setRecurrence = kind => {
+      if (d.recurrence === kind) return;
+      // The time stays; only weekly placements have a weekday.
+      const times = d.placements.slice(0, 1).map(p => ({ ...(kind === 'weekly' ? { weekday: calOf().weekdays[0] } : {}), timeSlotId: p.timeSlotId, locked: p.locked }));
+      Object.assign(d, { recurrence: kind, placements: times, interval: 1, perWeek: 1, date: '', until: '', excludedDates: [], monthly: kind === 'monthly' ? { by: 'weekday', ordinal: 1, weekday: calOf().weekdays[0] } : null });
+      renderModals();
+    };
+    // The period is kept only when it is shorter than the school year.
+    const setPeriod = (key, v) => {
+      d[key] = !v || (key === 'date' ? v <= sy.startDate : v >= sy.endDate) ? '' : v;
+      renderModals();
+    };
+    // Every date of the event, with the placements it has: [{ date, skip, reason }]
+    const datesOf = () => {
+      const all = new Map();
+      (isWeekly() ? [...new Set(d.placements.map(p => Number(p.weekday)))] : [null]).forEach(w => E.eventDates(sy, d, w).forEach(x => all.set(x.date, x)));
+      return [...all.values()].sort((a, b) => a.date.localeCompare(b.date));
+    };
+    const numberInput = (value, min, max, onChange, attrs = {}) => h('input', { type: 'number', class: 'ev-num', min, max, value, ...attrs,
+      onchange: e => { const n = Math.round(Number(e.target.value)); onChange(Math.min(max, Math.max(min, Number.isFinite(n) ? n : min))); renderModals(); } });
+    // One line of "Quando": what it is on the left, the controls on the right, read as a sentence.
+    const line = (label, ...controls) => h('div', { class: 'ev-line' }, h('div', { class: 'ev-label' }, label), h('div', { class: 'ev-controls' }, controls));
+    const word = text => h('span', null, text);
+    const frequencyLine = () => {
+      if (isOnceEv(d)) return line('Data', h('input', { type: 'date', value: d.date, min: sy.startDate, max: sy.endDate, onchange: e => { d.date = e.target.value; renderModals(); } }));
+      const n = d.interval, every = max => numberInput(n, 1, max, v => { d.interval = v; });
+      if (isWeekly()) return line('Frequência', word('A cada'), every(26), word(n === 1 ? 'semana' : 'semanas'));
+      const m = d.monthly;
+      return line('Frequência', word('A cada'), every(12), word(n === 1 ? 'mês,' : 'meses,'),
+        selectEl([{ value: 'weekday', label: 'no dia da semana' }, { value: 'day', label: 'no dia do mês' }], m.by,
+          v => { d.monthly = v === 'day' ? { by: 'day', day: 1 } : { by: 'weekday', ordinal: 1, weekday: calOf().weekdays[0] }; renderModals(); }),
+        m.by === 'day' ? numberInput(m.day, 1, 31, v => { m.day = v; }, { title: 'Em meses mais curtos, vale o último dia.' }) : [
+          selectEl(ORDINALS.map(([k]) => ({ value: String(k), label: ordinalFor(k, m.weekday) })), String(m.ordinal), v => { m.ordinal = Number(v); renderModals(); }),
+          selectEl(calOf().weekdays.map(w => ({ value: String(w), label: E.weekdayName(w).toLowerCase() })), String(m.weekday), v => { m.weekday = Number(v); renderModals(); })]);
+    };
+    // Weekly times left to the generator: the ones wanted beyond the chosen ones.
+    const autoCount = () => Math.max(0, want() - d.placements.length);
+    const newPlacement = weekday => {
+      const like = d.placements[0];
+      const slot = like ? { id: like.timeSlotId } : E.lessonSlots(calOf().timeSlots).find(t => (E.eventTimes(sy, d, t.id) || {}).fits);
+      if (!slot) { toast('Nenhum horário comporta a duração do evento.', 'error'); return null; }
+      return { ...(weekday ? { weekday } : {}), timeSlotId: slot.id, locked: like ? like.locked : true };
+    };
+    // A new time takes the place of one left to the generator, when there is any.
+    const addPlacement = p => {
+      if (!p) return;
+      const auto = autoCount();
+      d.placements.push(p);
+      d.placements.sort((a, b) => a.weekday - b.weekday);
+      d.perWeek = d.placements.length + Math.max(0, auto - 1);
+    };
+    const removePlacements = test => {
+      const auto = autoCount();
+      d.placements = d.placements.filter(p => !test(p));
+      d.perWeek = Math.max(1, d.placements.length + auto);
+    };
+    const daysLine = () => {
+      const has = w => d.placements.some(p => Number(p.weekday) === w), days = calOf().weekdays;
+      return line('Dias', h('div', { class: 'ev-days' }, days.map(w => h('button', { type: 'button', class: 'ev-day' + (has(w) ? ' on' : ''), title: E.weekdayName(w), 'aria-pressed': String(has(w)),
+        onclick: () => { if (has(w)) removePlacements(p => Number(p.weekday) === w); else addPlacement(newPlacement(w)); renderModals(); } }, E.weekdayShort(w)))),
+        days.every(has) ? null : btn('Todos', () => { for (const w of days) if (!has(w)) addPlacement(newPlacement(w)); renderModals(); }, 'sm ghost'));
+    };
+    const periodLine = () => line('Período', word('De'),
+      h('input', { type: 'date', 'aria-label': 'Início', value: d.date || sy.startDate, min: sy.startDate, max: sy.endDate, onchange: e => setPeriod('date', e.target.value) }), word('até'),
+      h('input', { type: 'date', 'aria-label': 'Fim', value: d.until || sy.endDate, min: sy.startDate, max: sy.endDate, onchange: e => setPeriod('until', e.target.value) }),
+      d.date || d.until ? btn('Ano letivo todo', () => { d.date = d.until = ''; renderModals(); }, 'sm ghost') : h('span', { class: 'muted small' }, 'ano letivo todo'));
+    // The dates of a dated series: a click skips a date or brings it back.
+    const datesLine = () => {
+      if (isOnceEv(d) || !E.isDated(d)) return null;
+      if (isWeekly() && !d.placements.length) return line('Datas', h('span', { class: 'muted small' }, 'Aparecem quando houver um dia escolhido.'));
+      const list = datesOf(), live = list.filter(x => !x.skip).length;
+      const why = x => x.skip === 'holiday' ? x.reason : x.skip === 'noSchool' ? 'Dia sem aula' : x.skip === 'excluded' ? 'Não acontece: clique para incluir' : 'Clique para pular esta data';
+      return line(`Datas (${live})`, list.length ? h('div', { class: 'ev-dates' },
+        h('div', { class: 'chips' }, list.map(x => h('button', { type: 'button', class: 'chip' + (x.skip ? ' skipped' : ''), title: why(x), disabled: x.skip === 'holiday' || x.skip === 'noSchool',
+          onclick: () => { toggleIn(d.excludedDates, x.date); renderModals(); } }, `${E.weekdayShort(E.weekdayOfDate(x.date))} ${E.datesText([x.date])}`))),
+        h('div', { class: 'muted small' }, 'Clique numa data para pular ou incluir. Feriados e dias sem aula são pulados.'))
+        : h('span', { class: 'muted small' }, 'Nenhuma data no período.'));
+    };
+    // Dates skipped by an event of every week, which has too many dates to list them all.
+    let exception = '';
+    const exceptionsLine = () => {
+      if (!isWeekly() || E.isDated(d)) return null;
+      const dates = new Map(datesOf().map(x => [x.date, x]));
+      // With times left to the generator, any weekday may still become one of the event.
+      const mayHappen = date => dates.has(date) || autoCount() > 0;
+      const add = () => {
+        if (!exception) return toast('Escolha a data da exceção.', 'error');
+        if (exception < sy.startDate || exception > sy.endDate) return toast('A data está fora do ano letivo.', 'error');
+        const at = dates.get(exception);
+        if (!mayHappen(exception)) return toast(`O evento não acontece em ${fmtDate(exception)} (${E.weekdayName(E.weekdayOfDate(exception)).toLowerCase()}).`, 'error');
+        if (at && (at.skip === 'holiday' || at.skip === 'noSchool')) return toast('Este dia já não tem aula: o evento não acontece nele.', 'error');
+        if (!d.excludedDates.includes(exception)) d.excludedDates.push(exception);
+        d.excludedDates.sort();
+        exception = '';
+        renderModals();
+      };
+      return line(withHelp('Exceções', 'Datas em que o evento não acontece. Feriados e dias sem aula já são pulados. O horário continua reservado na grade, por isso fica livre nesses dias.'),
+        h('input', { type: 'date', 'aria-label': 'Data da exceção', value: exception, min: sy.startDate, max: sy.endDate, oninput: e => { exception = e.target.value; } }),
+        btn('Adicionar', add, 'sm'),
+        d.excludedDates.map(date => h('span', { class: 'ev-exception' + (mayHappen(date) ? '' : ' idle'), title: mayHappen(date) ? null : 'O evento não acontece mais neste dia da semana.' },
+          `${E.weekdayShort(E.weekdayOfDate(date))} ${fmtDate(date)}`,
+          iconBtn('×', () => { d.excludedDates = d.excludedDates.filter(x => x !== date); renderModals(); }, 'Remover exceção'))));
+    };
+    // What was scheduled, in words, and what it does to the lessons.
+    const summary = () => {
+      const listed = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`;
+      const auto = autoCount();
+      const times = [...d.placements.map(p => placementText(sy, d, p)), ...(auto ? [isWeekly() ? plural(auto, 'horário a definir', 'horários a definir') : 'horário a definir'] : [])];
+      const when = isWeekly() ? (d.interval === 1 ? 'Toda semana' : `A cada ${d.interval} semanas`) : isOnceEv(d) && !d.date ? 'Escolha a data' : eventWhen(d);
+      return h('div', { class: 'ev-summary' },
+        h('strong', null, `${when}: ${listed(times)}${[eventPeriod(d), eventExceptions(d)].filter(Boolean).map(t => `, ${t}`).join('')}.`),
+        h('span', null, E.isDated(d) ? 'Não reserva horário na grade: em cada data, substitui as aulas das suas turmas; as dos seus professores em outras turmas seguem com TA.'
+          : `Reserva o horário na grade durante todo o ano letivo.${eventExceptions(d) ? ' Nas exceções, o horário fica livre.' : ''}`));
+    };
     const allOrNone = (list, ids) => h('span', { class: 'row', style: { gap: '6px' } },
       btn('Todos', () => { ids.splice(0, ids.length, ...list.map(x => x.id)); renderModals(); }, 'sm ghost'),
       btn('Nenhum', () => { ids.splice(0); renderModals(); }, 'sm ghost'));
     const evalOf = p => E.evaluateEventPlacement(data, sy.id, d, p, d.placements.filter(x => x !== p));
-    const whenOf = p => { const tm = E.eventTimes(sy, d, p.timeSlotId); const t = tm ? `${tm.start}–${tm.end}` : ''; return isOnceEv(d) ? `${d.date ? fmtDate(d.date) + ' · ' : ''}${t}` : `${E.weekdayName(p.weekday)} · ${t}`; };
+    const whenOf = p => { const tm = E.eventTimes(sy, d, p.timeSlotId); const t = tm ? `${tm.start}–${tm.end}` : ''; return isOnceEv(d) ? `${d.date ? fmtDate(d.date) + ' · ' : ''}${t}` : isMonthlyEv(d) ? `${eventWhen(d)} · ${t}` : `${E.weekdayName(p.weekday)} · ${t}`; };
     // All conflicts of the placements, in a panel of their own at the top of the editor.
     const conflictsPanel = () => {
       const groups = d.placements.map(p => ({ p, res: evalOf(p) })).filter(x => !x.res.ok);
@@ -3763,27 +4038,45 @@ const SAMPLE_DATA = {
           h('strong', null, whenOf(p)),
           h('ul', null, res.hard.map(v => h('li', null, v.message))))));
     };
-    const placementRow = (p, i) => {
-      const cal = calOf();
+    const timeOptions = p => E.lessonSlots(calOf().timeSlots).filter(t => (E.eventTimes(sy, d, t.id) || {}).fits || (p && t.id === p.timeSlotId))
+      .map(t => { const tm = E.eventTimes(sy, d, t.id); return { value: t.id, label: tm ? `${tm.start}–${tm.end}` : t.start }; });
+    const placementRow = p => {
       const res = evalOf(p);
-      const starts = E.lessonSlots(cal.timeSlots).filter(t => (E.eventTimes(sy, d, t.id) || {}).fits || t.id === p.timeSlotId);
+      const single = !isWeekly();
       return h('div', { class: 'ev-place' + (res.ok ? '' : ' bad') },
-        h('div', { class: 'row' },
-          isOnceEv(d) ? null : selectEl(cal.weekdays.map(w => ({ value: String(w), label: E.weekdayName(w) })), String(p.weekday), v => { p.weekday = Number(v); renderModals(); }),
-          selectEl(starts.map(t => { const tm = E.eventTimes(sy, d, t.id); return { value: t.id, label: tm ? `${tm.start}–${tm.end}` : t.start }; }), p.timeSlotId, v => { p.timeSlotId = v; renderModals(); }),
-          h('label', { class: 'check', title: 'O gerador mantém um horário fixo; um horário livre pode ser trocado ao gerar todas as turmas.' },
-            h('input', { type: 'checkbox', checked: !!p.locked, onchange: e => { p.locked = e.target.checked; } }), 'Fixo'),
-          h('span', { class: 'spacer' }),
-          isOnceEv(d) && res.ok && (res.displaced || res.withTa) ? h('span', { class: 'muted small' }, [
-            res.displaced ? `substitui ${plural(res.displaced, 'aula', 'aulas')} das turmas` : '',
-            res.withTa ? `${plural(res.withTa, 'aula', 'aulas')} com TA` : ''].filter(Boolean).join(' · ')) : null,
-          res.ok ? h('span', { class: 'badge ok' }, 'sem conflitos') : h('span', { class: 'badge hard' }, plural(res.hard.length, 'conflito', 'conflitos')),
-          iconBtn('×', () => { d.placements.splice(i, 1); renderModals(); }, 'Remover')));
+        single ? null : h('strong', { class: 'ev-weekday' }, E.weekdayName(p.weekday)),
+        selectEl([...(single ? [{ value: '', label: 'Automático' }] : []), ...timeOptions(p)], p.timeSlotId, v => { if (v) p.timeSlotId = v; else d.placements = []; renderModals(); }, { 'aria-label': 'Horário' }),
+        h('span', { class: 'with-help' },
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!p.locked, onchange: e => { p.locked = e.target.checked; } }), 'Fixo'),
+          helpTip(`Marcado: o evento fica neste horário ao gerar todas as turmas. Desmarcado: o gerador pode escolher outro ${isWeekly() ? 'dia e horário' : 'horário'}.`)),
+        h('span', { class: 'spacer' }),
+        E.isDated(d) && res.ok && (res.displaced || res.withTa) ? h('span', { class: 'muted small' }, [
+          res.displaced ? `substitui ${plural(res.displaced, 'aula', 'aulas')} das turmas` : '',
+          res.withTa ? `${plural(res.withTa, 'aula', 'aulas')} com TA` : ''].filter(Boolean).join(' · ')) : null,
+        res.ok ? h('span', { class: 'badge ok' }, 'sem conflitos') : h('span', { class: 'badge hard' }, plural(res.hard.length, 'conflito', 'conflitos')),
+        single ? null : iconBtn('+', () => {
+          const used = new Set(d.placements.filter(x => x.weekday === p.weekday).map(x => x.timeSlotId));
+          const free = timeOptions().find(o => !used.has(o.value));
+          if (!free) return toast('Não há outro horário neste dia.', 'error');
+          addPlacement({ weekday: p.weekday, timeSlotId: free.value, locked: true }); renderModals();
+        }, 'Outro horário neste dia'),
+        single ? null : iconBtn('×', () => { removePlacements(x => x === p); renderModals(); }, 'Remover'));
+    };
+    const timesLine = () => {
+      const auto = autoCount();
+      if (!isWeekly()) {
+        return line('Horário', d.placements.length ? h('div', { class: 'ev-places' }, d.placements.map(placementRow)) : [
+          selectEl([{ value: '', label: 'Automático' }, ...timeOptions()], '', v => { if (v) d.placements = [{ timeSlotId: v, locked: true }]; renderModals(); }, { 'aria-label': 'Horário' }),
+          h('span', { class: 'muted small' }, 'O gerador escolhe ao gerar todas as turmas.')]);
+      }
+      return line('Horários', h('div', { class: 'ev-places' }, d.placements.map(placementRow),
+        h('div', { class: 'ev-auto' }, word(d.placements.length ? 'Mais' : 'O gerador escolhe'), numberInput(auto, d.placements.length ? 0 : 1, 10, v => { d.perWeek = d.placements.length + v; }, { 'aria-label': 'Horários escolhidos pelo gerador' }),
+          word(d.placements.length ? `${auto === 1 ? 'horário escolhido' : 'horários escolhidos'} pelo gerador` : `${auto === 1 ? 'horário' : 'horários'} por semana`),
+          helpTip('Horários da semana, em qualquer dia, definidos ao gerar todas as turmas. Para escolher você, marque os dias acima.'))));
     };
     openModal({
       title: existing ? `Evento: ${existing.name}` : 'Novo evento', size: 'lg',
       body: () => {
-        const cal = calOf();
         return h('div', null,
           conflictsPanel(),
           formPanel('Evento', null,
@@ -3796,33 +4089,28 @@ const SAMPLE_DATA = {
             classes.length ? chips(classes.map(c => ({ value: c.id, label: c.name })), d.classIds, v => { toggleIn(d.classIds, v); renderModals(); }) : h('p', { class: 'muted' }, 'Nenhuma turma no ano letivo.'),
             h('div', { class: 'field-head' }, h('label', null, 'Professores'), teachers.length ? allOrNone(teachers, d.teacherIds) : null),
             teachers.length ? chips(teachers.map(t => ({ value: t.id, label: t.name })), d.teacherIds, v => { toggleIn(d.teacherIds, v); renderModals(); }) : h('p', { class: 'muted' }, 'Nenhum(a) professor(a) no ano letivo.')),
-          formPanel('Quando', h('span', { class: 'muted small' }, `${d.placements.length} de ${plural(want(), 'horário definido', 'horários definidos')}`),
-            h('div', { class: 'row ev-kind', style: { alignItems: 'flex-end', gap: '14px' } },
-              field('Repetição', h('div', { class: 'seg' },
-                h('button', { class: !isOnceEv(d) ? 'on' : '', onclick: () => { if (isOnceEv(d)) { d.recurrence = 'weekly'; d.placements = []; renderModals(); } } }, 'Toda semana'),
-                h('button', { class: isOnceEv(d) ? 'on' : '', onclick: () => { if (!isOnceEv(d)) { d.recurrence = 'once'; d.placements = []; renderModals(); } } }, 'Data única'))),
-              isOnceEv(d)
-                ? field('Data', h('input', { type: 'date', value: d.date, min: sy.startDate, max: sy.endDate, onchange: e => { d.date = e.target.value; renderModals(); } }))
-                : field('Vezes por semana', h('input', { type: 'number', min: 1, max: 10, value: d.perWeek, style: { width: '90px' },
-                  onchange: e => { d.perWeek = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
-              field(withHelp('Duração', 'Quantos horários de aula seguidos o evento ocupa.'), h('input', { type: 'number', min: 1, max: 6, value: d.duration, style: { width: '90px' },
-                onchange: e => { d.duration = Math.max(1, Number(e.target.value) || 1); renderModals(); } })),
-              sy.calendars.length > 1 ? field('Calendário', selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), d.calendarId, v => { d.calendarId = v; d.placements = []; renderModals(); })) : null),
-            h('div', { class: 'ev-places' }, d.placements.map(placementRow)),
-            d.placements.length < want() ? h('div', { class: 'row', style: { marginTop: '6px' } },
-              btn('+ Horário', () => {
-                const free = E.lessonSlots(cal.timeSlots).find(t => (E.eventTimes(sy, d, t.id) || {}).fits);
-                if (!free) return toast('Nenhum horário comporta a duração do evento.', 'error');
-                d.placements.push(isOnceEv(d) ? { timeSlotId: free.id, locked: true } : { weekday: cal.weekdays[0], timeSlotId: free.id, locked: true });
-                renderModals();
-              }, 'sm'),
-              h('span', { class: 'muted small' }, d.placements.length ? 'Os horários que faltam são escolhidos ao gerar todas as turmas.' : 'Sem horário, o gerador escolhe ao gerar todas as turmas.')) : null),
+          formPanel('Quando', null,
+            h('div', { class: 'ev-when' },
+              line('Repetição', h('div', { class: 'seg' },
+                [['once', 'Data única'], ['weekly', 'Semanal'], ['monthly', 'Mensal']].map(([k, label]) =>
+                  h('button', { class: d.recurrence === k ? 'on' : '', onclick: () => setRecurrence(k) }, label)))),
+              frequencyLine(),
+              isWeekly() ? daysLine() : null,
+              line('Duração', numberInput(d.duration, 1, 6, v => { d.duration = v; }), word(d.duration === 1 ? 'horário de aula' : 'horários de aula seguidos'),
+                sy.calendars.length > 1 ? [word('do calendário'), selectEl(sy.calendars.map(c => ({ value: c.id, label: c.name })), d.calendarId, v => { d.calendarId = v; d.placements = []; renderModals(); }, { 'aria-label': 'Calendário' })] : null),
+              timesLine(),
+              isOnceEv(d) ? null : periodLine(),
+              exceptionsLine(),
+              datesLine()),
+            summary()),
           rulesEditor(d.rules, 'event'));
       },
       footer: () => [btn('Cancelar', closeModal), btn('Salvar', () => {
         if (!d.name.trim()) return toast('Informe o nome do evento.', 'error');
         if (isOnceEv(d) && !d.date) return toast('Informe a data do evento.', 'error');
         if (isOnceEv(d) && ((sy.startDate && d.date < sy.startDate) || (sy.endDate && d.date > sy.endDate))) return toast('A data está fora do ano letivo.', 'error');
+        if (d.date && d.until && d.until < d.date) return toast('O fim do período é anterior ao início.', 'error');
+        if (E.isDated(d) && !isOnceEv(d) && (isMonthlyEv(d) || d.placements.length) && !datesOf().some(x => !x.skip)) return toast('Nenhuma data do evento cai em dia letivo.', 'error');
         if (!d.classIds.length && !d.teacherIds.length) return toast('Escolha as turmas ou os professores do evento.', 'error');
         d.name = d.name.trim();
         d.placements = d.placements.filter(p => (E.eventTimes(sy, d, p.timeSlotId) || {}).fits).slice(0, want());
@@ -5017,7 +5305,7 @@ const SAMPLE_DATA = {
   function datedClashAlert(list) {
     if (!list.length) return null;
     return h('div', { class: 'alert warn', style: { marginTop: '10px' } }, h('strong', null, 'Em datas específicas:'),
-      h('ul', null, list.map(x => h('li', null, `${fmtDate(x.date)}: ${x.event} usa ${x.room} neste horário`))));
+      h('ul', null, E.groupByMessage(list.map(x => ({ message: `${x.event} usa ${x.room} neste horário`, date: x.date }))).map(m => h('li', null, `${E.datesText(m.dates)}: ${m.message}`))));
   }
   // Lesson editor: class, subject and teacher, in this order. The field of the view the lesson comes from is chosen
   // and disabled: the class in the class view (and for a lesson that exists), the teacher in the teacher view, the
@@ -5241,7 +5529,7 @@ const SAMPLE_DATA = {
         lessons: d.lessons.map(l => ({ ...l, classId: c.id })), events: (d.events || []).map(e => ({ ...e, classIds: [c.id] })) })) };
     });
     const allAllocs = projections.flatMap(p => p.cal.allocations.map(a => ({ ...a, classId: p.cls.id })));
-    const yearEvents = eventsOf(sy).filter(ev => isOnceEv(ev) ? ev.date : ev.placements.length);
+    const yearEvents = eventsOf(sy).filter(ev => isOnceEv(ev) ? ev.date : isMonthlyEv(ev) || ev.placements.length);
     const FILTERS = {
       class: { label: 'Turma', options: classes },
       teacher: { label: 'Professor(a)', options: byName(data.teachers, allAllocs.flatMap(lessonParts).map(x => x.teacherId)),
@@ -5293,13 +5581,14 @@ const SAMPLE_DATA = {
     days.forEach(d => d.lessons.filter(l => !l.cancelledBy).forEach(l => lessonParts(l).filter(x => partOk(x, l)).forEach(x => { yearly[x.subjectId] = (yearly[x.subjectId] || 0) + 1; })));
     const breaks = holidayGroups();
     // Events in the view: on a date (highlighted in the months) and every week.
-    const inView = ev => own ? ev.classIds.includes(own.cls.id) || own.days.some(d => d.date === ev.date && d.events.some(e => e.eventId === ev.id))
+    const inView = ev => own ? ev.classIds.includes(own.cls.id) || own.days.some(d => d.events.some(e => e.eventId === ev.id))
       : !filter || filter.event(ev, filterId);
     const onceEvents = yearEvents.filter(ev => isOnceEv(ev) && inView(ev)).sort((x, y) => x.date.localeCompare(y.date));
-    const weeklyEvents = yearEvents.filter(ev => !isOnceEv(ev) && inView(ev));
+    const seriesEvents = yearEvents.filter(ev => !isOnceEv(ev) && E.isDated(ev) && inView(ev));
+    const weeklyEvents = yearEvents.filter(ev => !E.isDated(ev) && inView(ev));
     // Conflicts of dated events are shown here, not in the weekly grid.
-    const datedIssues = E.validateDatedEvents(data, sy.id).filter(i => onceEvents.some(ev => ev.id === i.eventId));
-    const issuesOf = id => datedIssues.filter(i => i.eventId === id).flatMap(i => i.messages);
+    const datedIssues = E.validateDatedEvents(data, sy.id).filter(i => [...onceEvents, ...seriesEvents].some(ev => ev.id === i.eventId));
+    const issuesOf = id => messagesWithDates(datedIssues.filter(i => i.eventId === id).flatMap(i => i.messages.map(message => ({ message, date: isOnceEv(find(data.events, id)) ? null : i.date }))));
     const monthShort = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
     const shortDate = iso => `${Number(iso.slice(8))} ${monthShort(iso)}`;
     const offDays = breaks.reduce((n, g) => n + g.workdays, 0);
@@ -5347,7 +5636,7 @@ const SAMPLE_DATA = {
         h('tbody', null, subjectIds.map(sid => h('tr', null,
           h('td', null, subjectTag(sid)), h('td', { class: 'num' }, weekly[sid]), h('td', { class: 'num' }, h('strong', null, yearly[sid] || 0)))))) },
       { key: 'breaks', label: h('span', null, 'Feriados', h('span', { class: 'tab-count neutral' }, breaks.length)), render: breaksList },
-      { key: 'events', label: h('span', null, 'Eventos', datedIssues.length ? tabCount(datedIssues.length, true) : h('span', { class: 'tab-count neutral' }, onceEvents.length + weeklyEvents.length)), render: eventsList },
+      { key: 'events', label: h('span', null, 'Eventos', datedIssues.length ? tabCount(datedIssues.length, true) : h('span', { class: 'tab-count neutral' }, onceEvents.length + seriesEvents.length + weeklyEvents.length)), render: eventsList },
     ], 'annualTab');
 
     return h('section', null, toolbar, h('div', { class: 'annual' }, monthsCard, side));
@@ -5445,7 +5734,7 @@ const SAMPLE_DATA = {
       return groups.filter(g => g.workdays);
     }
     function eventsList() {
-      if (!onceEvents.length && !weeklyEvents.length) return h('p', { class: 'muted' }, 'Nenhum evento nesta visão.');
+      if (!onceEvents.length && !seriesEvents.length && !weeklyEvents.length) return h('p', { class: 'muted' }, 'Nenhum evento nesta visão.');
       const timeOf = (ev, p) => { const tm = p && E.eventTimes(sy, ev, p.timeSlotId); return tm ? `${tm.start}–${tm.end}` : 'sem horário'; };
       return h('div', { class: 'break-list' },
         onceEvents.length ? h('div', { class: 'side-sub' }, 'Em datas') : null,
@@ -5461,11 +5750,24 @@ const SAMPLE_DATA = {
             h('span', { class: 'n' }, replaced ? `substitui ${plural(replaced, 'aula', 'aulas')}` : withTa ? `${plural(withTa, 'aula', 'aulas')} com TA` : ''),
             problems.length ? h('ul', { class: 'ev-issues' }, problems.map(m => h('li', null, m))) : null);
         }),
+        seriesEvents.length ? h('div', { class: 'side-sub' }, 'Com repetição') : null,
+        seriesEvents.map(ev => {
+          const on = days.filter(x => (x.events || []).some(e => e.eventId === ev.id)).map(x => x.date);
+          const problems = issuesOf(ev.id);
+          // Each click goes to the next date of the event, and after the last one back to the first.
+          const next = on.find(x => x > ui.annualDate) || on[0];
+          return h('button', { class: 'break-item ev' + (on.includes(ui.annualDate) ? ' on' : '') + (problems.length ? ' bad' : ''), title: next ? 'Ir para a próxima data do evento' : 'Editar o evento',
+            onclick: () => { if (!next) return editEvent(ev); ui.annualDate = next; ui.revealMonth = next.slice(0, 7); render(); } },
+            h('span', { class: 'when' }, [eventWhen(ev), ...ev.placements.map(p => placementText(sy, ev, p))].join(' · ')),
+            h('span', { class: 'what' }, ev.name),
+            h('span', { class: 'n' }, plural(on.length, 'data', 'datas')),
+            problems.length ? h('ul', { class: 'ev-issues' }, problems.map(m => h('li', null, m))) : null);
+        }),
         weeklyEvents.length ? h('div', { class: 'side-sub' }, 'Toda semana') : null,
         weeklyEvents.map(ev => h('button', { class: 'break-item ev', title: 'Editar o evento', onclick: () => editEvent(ev) },
           h('span', { class: 'when' }, ev.placements.length ? ev.placements.map(p => `${E.weekdayShort(p.weekday)} ${timeOf(ev, p)}`).join(' · ') : 'sem horário'),
           h('span', { class: 'what' }, ev.name),
-          h('span', { class: 'n' }, ''))));
+          h('span', { class: 'n' }, eventExceptions(ev)))));
     }
     function breaksList() {
       if (!breaks.length) return h('p', { class: 'muted' }, 'Nenhum feriado ou recesso em dia de aula.');
@@ -5991,8 +6293,11 @@ const SAMPLE_DATA = {
       '   contando os itens das agrupadoras e os eventos. Matéria normal ou eletiva: "teacherId" de um professor habilitado. Agrupadora:',
       '   "teacherId": null e "items" [{ "subjectId", "teacherId" }] com matérias da agrupadora. "locked": true foi fixado pelo usuário:',
       '   não mova nem remova, a menos que o pedido peça.',
-      '10. Eventos: "recurrence" "weekly" ("perWeek" >= 1; placements com "weekday" e "timeSlotId") ou "once" ("date"; placements só com',
-      '   "timeSlotId"); "duration" = número de horários de aula seguidos; teacherIds, classIds e roomId do mesmo ano.',
+      '10. Eventos: "recurrence" "weekly" (a cada "interval" semanas; "perWeek" >= 1; placements com "weekday" e "timeSlotId"), "monthly" (a cada',
+      '   "interval" meses, no dia de "monthly"; no máximo um placement, só com "timeSlotId") ou "once" ("date"; idem). Em weekly e monthly, "date"',
+      '   e "until" limitam o período ("" = ano letivo todo) e "excludedDates" lista as datas puladas. "monthly" é null fora de "monthly".',
+      '   Só o evento weekly com "interval" 1 e sem período reserva o horário na grade; os outros valem apenas nas suas datas.',
+      '   "duration" = número de horários de aula seguidos; teacherIds, classIds e roomId do mesmo ano.',
       '11. Regras: estrutura exata do modelo ({ id, name, enabled, conditionGroups: [{ conditions }], exceptions, action }). Grupos ligados',
       '   por OU, condições de um grupo ligadas por E; qualquer exceção verdadeira anula a regra. Em class, subject e teacher os valores são',
       '   ids; em slot, "dia@HH:MM"; em timeSlot, "HH:MM" de um horário existente. maxPerDay e maxConsecutive levam "value";',
@@ -6106,11 +6411,15 @@ const SAMPLE_DATA = {
   }],
   "events": [{                           // Eventos: ocupam professores, turmas e espaço
     "id": "ev-reuniao", "schoolYearId": "sy-2027", "name": "Reunião pedagógica", "color": "#8a5cc2",
-    "recurrence": "weekly",              // weekly (toda semana) | once (data única, com "date")
-    "perWeek": 1, "date": "", "duration": 2,   // duration: horários de aula seguidos
+    "recurrence": "weekly",              // weekly (semanal) | monthly (mensal) | once (data única, em "date")
+    "interval": 1,                       // a cada n semanas (weekly) ou meses (monthly)
+    "perWeek": 1, "duration": 2,         // duration: horários de aula seguidos
+    "date": "", "until": "",             // weekly e monthly: início e fim do período ("" = ano letivo todo)
+    "monthly": null,                     // em monthly: { "by": "day", "day": 15 } ou { "by": "weekday", "ordinal": 1, "weekday": 3 } (1 a 4; -1 = última)
+    "excludedDates": [],                 // weekly e monthly: datas puladas, em que o evento não acontece ("AAAA-MM-DD")
     "calendarId": "calendar-integral", "roomId": null,
     "teacherIds": ["t-ana", "t-bruno"], "classIds": [],
-    "placements": [{ "weekday": 3, "timeSlotId": "ts-8", "locked": false }],   // em "once": só timeSlotId
+    "placements": [{ "weekday": 3, "timeSlotId": "ts-8", "locked": false }],   // em once e monthly: só timeSlotId
     "rules": []                          // condições só de dia e horário
   }],
   "timetables": [{                       // Grade semanal: uma por turma e ano letivo
@@ -6144,12 +6453,12 @@ prefer/avoid → "weight".`;
     importFile(f, ui.importMode);
   });
 
-  // Start on the most useful tab.
+  // Opening the file always starts on Anos letivos (the ui.tab default), even from a URL with an old #tab.
+  // Only a page reload (F5) stays on the tab in the hash.
+  const navigation = performance.getEntriesByType('navigation')[0];
   const fromHash = location.hash.slice(1);
-  if (VIEWS[fromHash]) ui.tab = fromHash;
-  else if (fromHash === 'data') ui.tab = 'settings';
-  else if (data.timetables.length) ui.tab = 'calendars';
-  else if (!data.schoolYears.length) ui.tab = 'settings';
+  if (navigation && navigation.type === 'reload' && VIEWS[fromHash]) ui.tab = fromHash;
+  else if (fromHash) history.replaceState(null, '', location.pathname + location.search);
   render();
 })();
 </script>
