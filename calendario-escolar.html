@@ -705,7 +705,9 @@
     body.print-report .report-grids .lesson { font-size: 11px; padding: 3px 7px; overflow: hidden; }
     body.print-report .report-grids .free-cell { border-color: #ececf2; }
   }
+  .print-title { display: none; }
   @media print { header.top, footer.foot, .toolbar, .btn, .menu-wrap, .annual .side-card, #toasts { display: none !important; } body { background: #fff; }
+    body:not(.print-grid):not(.print-report) .cal-toolbar { display: none; } .print-title { display: block; margin: 0 0 4mm; } .months > * { break-inside: avoid; }
     .annual { display: block; height: auto; } .months-scroll { overflow: visible; } }
 </style>
 </head>
@@ -2169,6 +2171,51 @@ const Engine = (() => {
     return result;
   }
 
+  // ---------------------------------------------------------------- iCalendar (.ics)
+  // items: [{ uid, title, location, description, start, end, dates }] ("HH:MM", ISO dates of one weekday or of any).
+  // Dates that follow a weekly step become one recurring event, with the dates it skips; the others, one event each.
+  // Times are in São Paulo time, UTC−3 all year.
+  function toIcs(name, items) {
+    const DAY = 86400000, day = iso => Date.parse(`${iso}T00:00:00Z`);
+    const esc = t => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    const local = (iso, time) => `${iso.replace(/-/g, '')}T${time.replace(':', '')}00`;
+    const utc = t => new Date(t).toISOString().replace(/[-:]|\.\d+/g, '');
+    // Lines hold at most 75 bytes; a longer one goes on in the next, after a space.
+    const fold = line => {
+      const out = [];
+      let cur = '', size = 0;
+      for (const ch of line) {
+        const c = ch.codePointAt(0), n = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+        if (size + n > 75) { out.push(cur); cur = ' '; size = 1; }
+        cur += ch; size += n;
+      }
+      return [...out, cur].join('\r\n');
+    };
+    const tz = 'America/Sao_Paulo', stamp = utc(Date.now());
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Calendario escolar//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      `X-WR-CALNAME:${esc(name)}`, `X-WR-TIMEZONE:${tz}`,
+      'BEGIN:VTIMEZONE', `TZID:${tz}`, 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:-0300', 'TZOFFSETTO:-0300', 'TZNAME:-03', 'END:STANDARD', 'END:VTIMEZONE'];
+    const add = (x, uidOf, first, extra = []) => lines.push('BEGIN:VEVENT', `UID:${uidOf}@calendario-escolar`, `DTSTAMP:${stamp}`,
+      `DTSTART;TZID=${tz}:${local(first, x.start)}`, `DTEND;TZID=${tz}:${local(first, x.end)}`, ...extra, `SUMMARY:${esc(x.title)}`,
+      ...(x.location ? [`LOCATION:${esc(x.location)}`] : []), ...(x.description ? [`DESCRIPTION:${esc(x.description)}`] : []), 'END:VEVENT');
+    const gcd = (a, b) => b ? gcd(b, a % b) : a;
+    for (const x of items) {
+      const dates = [...new Set(x.dates)].sort();
+      if (!dates.length) continue;
+      const first = day(dates[0]), last = day(dates[dates.length - 1]);
+      const step = dates.reduce((g, d) => gcd(g, (day(d) - first) / DAY), 0);
+      const slots = step ? (last - first) / DAY / step + 1 : 1;
+      if (dates.length > 1 && step % 7 === 0 && dates.length * 2 >= slots) {
+        const on = new Set(dates), skipped = [];
+        for (let t = first; t <= last; t += step * DAY) { const iso = new Date(t).toISOString().slice(0, 10); if (!on.has(iso)) skipped.push(iso); }
+        const until = utc(last + (toMinutes(x.start) + 180) * 60000);
+        add(x, x.uid, dates[0], [`RRULE:FREQ=WEEKLY;INTERVAL=${step / 7};UNTIL=${until}`,
+          ...(skipped.length ? [`EXDATE;TZID=${tz}:${skipped.map(d => local(d, x.start)).join(',')}`] : [])]);
+      } else dates.forEach(d => add(x, dates.length > 1 ? `${x.uid}-${d}` : x.uid, d));
+    }
+    return [...lines, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+  }
+
   // Brazilian national holidays of a year (fixed dates plus Carnaval, Good Friday and Corpus Christi).
   function nationalHolidays(year) {
     const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
@@ -2633,7 +2680,7 @@ const Engine = (() => {
     SCHEMA_VERSION, DEFAULT_GRADES, DEFAULT_SETTINGS, WEEKDAYS, ACTIONS, CONDITION_FIELDS, isGroupSubject, isGroupAlloc, groupAccepts, teachesClass, allocationLessons, evaluateFlex,
     weekdayShort, weekdayName, uid, toMinutes, fromMinutes, sortTimeSlots, lessonSlots, slotKey,
     emptyData, indexData, matchCondition, ruleMatches, ruleAllows, createState, buildState, evaluate, evaluateMove,
-    generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, eventDates, isDated, placementsWanted, groupByMessage, datesText, weekdayOfDate, normalizeData, normalizeRules, mergeData,
+    generate, validateCalendars, validateDatedEvents, datedRoomClashes, teacherLoads, expandCalendar, evaluateEventPlacement, eventTimes, eventDates, isDated, placementsWanted, groupByMessage, datesText, toIcs, weekdayOfDate, normalizeData, normalizeRules, mergeData,
     copySchoolYearSetup, duplicateSchoolYear, shiftYears, sliceSchoolYear, calendarOfClass, nationalHolidays, normalizeSchoolCalendar,
   };
 })();
@@ -3108,8 +3155,9 @@ const SAMPLE_DATA = {
     document.getElementById('toasts').append(el);
     setTimeout(() => el.remove(), type === 'error' ? 6000 : 3500);
   }
-  function download(filename, obj) {
-    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const download = (filename, obj) => downloadText(filename, JSON.stringify(obj, null, 2), 'application/json');
+  function downloadText(filename, text, type) {
+    const blob = new Blob([text], { type });
     const a = h('a', { href: URL.createObjectURL(blob), download: filename });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -4673,14 +4721,14 @@ const SAMPLE_DATA = {
         classId, class: nameOf(data.classes, classId), subjectId: a.subjectId, subject: nameOf(data.subjects, a.subjectId),
         teacherId: a.teacherId || null, teacher: a.teacherId ? nameOf(data.teachers, a.teacherId) : null,
         room: room ? room.name : null, locked: !!a.locked, ...(a.viaFlex ? { viaFlex: true } : {}),
-        ...(isFlex(a) && a.items ? { items: a.items.map(i => ({ subjectId: i.subjectId, subject: nameOf(data.subjects, i.subjectId), teacherId: i.teacherId, teacher: i.teacherId ? nameOf(data.teachers, i.teacherId) : null })) } : {}),
+        ...(isFlex(a) && a.items && !a.viaFlex ? { items: a.items.map(i => ({ subjectId: i.subjectId, subject: nameOf(data.subjects, i.subjectId), teacherId: i.teacherId, teacher: i.teacherId ? nameOf(data.teachers, i.teacherId) : null })) } : {}),
       };
     };
     let lessons, eventTest;
     if (ui.calView === 'teacher') { lessons = lessonsOf(sy, a => a.teacherId === g.id).map(a => row(a, a.classId)); eventTest = ev => ev.teacherIds.includes(g.id); }
     else if (ui.calView === 'subject') {
-      lessons = E.isGroupSubject(g)
-        ? data.timetables.filter(c => c.schoolYearId === sy.id).flatMap(c => c.allocations.filter(isFlex).map(a => row(a, c.classId)))
+      lessons = E.isGroupSubject(find(data.subjects, g.id))
+        ? data.timetables.filter(c => c.schoolYearId === sy.id).flatMap(c => c.allocations.filter(a => a.subjectId === g.id).map(a => row(a, c.classId)))
         : lessonsOf(sy, a => a.subjectId === g.id).map(a => row(a, a.classId));
       eventTest = () => false;
     } else if (ui.calView === 'room') {
@@ -4692,11 +4740,65 @@ const SAMPLE_DATA = {
     }
     const events = weeklyOccurrences(sy, eventTest).map(o => ({ weekday: o.weekday, weekdayName: E.weekdayName(o.weekday), start: o.start, end: o.end, eventId: o.ev.id, event: o.ev.name }));
     const byTime = (a, b) => a.weekday - b.weekday || E.toMinutes(a.start) - E.toMinutes(b.start);
-    download(`grade-${slug(g.name)}-${slug(sy.name)}.json`, {
+    download(`grade-${viewSlug(ui.calView, g)}-${slug(sy.name)}.json`, {
       exportedAt: new Date().toISOString(),
       schoolYear: { id: sy.id, name: sy.name }, view: ui.calView, [ui.calView]: { id: g.id, name: g.name },
       lessons: lessons.sort(byTime), events: events.sort(byTime),
     });
+  }
+  // Names of the exported files say the view: "turma-6a", "professor-ana-souza".
+  const VIEW_SLUGS = { class: 'turma-', teacher: 'professor-', subject: 'materia-', room: 'espaco-', event: 'evento-' };
+  const viewSlug = (view, g) => (view === 'event' && !g.id ? '' : VIEW_SLUGS[view] || '') + slug(g.name);
+  // Events of a view (see exportIcs), one item per placement, with the dates they happen: [{ ev, key, start, end, dates }]
+  function eventItems(sy, view, g) {
+    const takesPart = ev => view === 'all' ? true : view === 'event' ? !g.id || ev.id === g.id : view === 'class' ? ev.classIds.includes(g.id)
+      : view === 'teacher' ? ev.teacherIds.includes(g.id) : view === 'room' && ev.roomId === g.id;
+    return eventsOf(sy).filter(takesPart).flatMap(ev => ev.placements.map((p, i) => {
+      const tm = E.eventTimes(sy, ev, p.timeSlotId);
+      return tm ? { ev, key: `${ev.id}-${i}`, start: tm.start, end: tm.end, dates: E.eventDates(sy, ev, p.weekday).filter(x => !x.skip).map(x => x.date) } : null;
+    }).filter(Boolean));
+  }
+  // What is in view (a grid, or the calendar with its filter) projected on the school year, as a calendar file for Google, Outlook or Apple: its lessons
+  // (without holidays and lessons that an event replaces) and all of its events, weekly and dated.
+  // view: 'class', 'teacher', 'subject', 'room', 'event' (g.id '' = every event) or 'all'; g: { id, name }.
+  function exportIcs(sy, view, g) {
+    const items = new Map();
+    const roomOf = subjectId => (roomOfSubject(subjectId) || {}).name || '';
+    for (const [classId, p] of view === 'event' ? [] : yearProjection(sy)) {
+      if (view === 'class' && classId !== g.id) continue;
+      const cls = nameOf(data.classes, classId);
+      for (const d of p.days) for (const l of d.lessons) {
+        if (l.cancelledBy) continue;
+        const all = E.allocationLessons(l);
+        // The part of the lesson that belongs to the view; on a day the teacher is away, it is not theirs.
+        const mine = view === 'class' || view === 'all' ? all
+          : view === 'teacher' ? all.filter(x => x.teacherId === g.id && !(l.awayTeacherIds || []).includes(g.id))
+            : view === 'subject' ? (l.subjectId === g.id ? all : all.filter(x => x.subjectId === g.id))
+              : all.filter(x => (roomOfSubject(x.subjectId) || {}).id === g.id);
+        if (!mine.length && !(l.subjectId === g.id || view === 'class' || view === 'all')) continue;
+        const key = `${l.id}-${view}`;
+        if (!items.has(key)) {
+          const whole = view === 'class' || view === 'all' || l.subjectId === g.id;
+          const subjectId = whole ? l.subjectId : mine[0].subjectId;
+          const who = x => x.teacherId ? nameOf(data.teachers, x.teacherId) : '';
+          items.set(key, {
+            uid: key, start: l.timeSlot.start, end: l.timeSlot.end, dates: [],
+            title: view === 'class' ? nameOf(data.subjects, subjectId) : `${nameOf(data.subjects, subjectId)} — ${cls}`,
+            location: [...new Set((isFlex(l) ? mine : [{ subjectId }]).map(x => roomOf(x.subjectId)).filter(Boolean))].join(', '),
+            description: [`Turma: ${cls}`, ...(isFlex(l) ? mine.map(x => [nameOf(data.subjects, x.subjectId), who(x)].filter(Boolean).join(': ')) : mine.filter(who).map(x => `Professor(a): ${who(x)}`))].join('\n'),
+          });
+        }
+        items.get(key).dates.push(d.date);
+      }
+    }
+    const names = (label, ids, list) => ids.length ? [`${label}: ${ids.map(id => nameOf(list, id)).sort().join(', ')}`] : [];
+    for (const { ev, key, start, end, dates } of eventItems(sy, view, g)) {
+      items.set(key, { uid: key, title: ev.name, start, end, dates, location: ev.roomId ? nameOf(data.rooms, ev.roomId) : '',
+        description: [...names('Turmas', ev.classIds, data.classes), ...names('Professores', ev.teacherIds, data.teachers)].join('\n') });
+    }
+    const list = [...items.values()].filter(x => x.dates.length);
+    if (!list.length) return toast('Não há aulas nem eventos para exportar nesta visão.', 'error');
+    downloadText(`agenda-${viewSlug(view, g)}-${slug(sy.name)}.ics`, E.toIcs(`${g.name} · ${sy.name}`, list), 'text/calendar;charset=utf-8');
   }
   // Prints only the grid, filling one landscape page (the page size is set just for this print).
   function printGrid() {
@@ -4728,7 +4830,8 @@ const SAMPLE_DATA = {
           onClick: () => { if (confirm(`Remover todas as aulas de ${cls.name}?`)) { pushUndo('limpar grade'); data.timetables = data.timetables.filter(c => c !== cal); commit('Grade removida'); } } },
       ]) : null,
       menuButton('grid-export', 'Exportar', [
-        { label: 'Esta grade (JSON)', hint: gridSubject(sy).label, onClick: () => exportWeekly(sy) },
+        { label: 'Esta grade (JSON)', hint: `${gridSubject(sy).kind} ${gridSubject(sy).label}`, onClick: () => exportWeekly(sy) },
+        { label: 'Agenda do ano (ICS)', hint: `${gridSubject(sy).kind} ${gridSubject(sy).label}: aulas${ui.calView === 'subject' ? '' : ' e eventos'}, para importar no Google Agenda, Outlook ou Apple`, onClick: () => exportIcs(sy, ui.calView, gridSubject(sy)) },
         { label: 'Imprimir', hint: 'Só a grade, em paisagem', onClick: printGrid },
       ]),
       menuButton('generate', 'Gerar', [
@@ -5551,17 +5654,18 @@ const SAMPLE_DATA = {
     let days;
     if (own) days = own.days;
     else {
+      // Events come from their own dates: those without classes (only teachers) are in no class's projection.
+      const eventsOn = new Map();
+      for (const { ev, start, end, dates } of eventItems(sy, 'all', {})) for (const date of dates) {
+        if (!eventsOn.has(date)) eventsOn.set(date, []);
+        eventsOn.get(date).push({ eventId: ev.id, name: ev.name, color: ev.color, start, end, classIds: ev.classIds, mine: ev.classIds.length > 0, ...(E.isDated(ev) ? { date } : {}) });
+      }
       days = projections[0].days.map((d0, i) => {
         const same = projections.map(p => p.days[i]);
-        const events = [];
-        for (const e of same.flatMap(d => d.events)) {
-          const twin = events.find(x => x.eventId === e.eventId && x.start === e.start);
-          if (twin) { twin.classIds.push(...e.classIds); twin.mine = twin.mine || e.mine; } else events.push({ ...e, classIds: [...e.classIds] });
-        }
         const holidayDay = same.find(d => d.holiday && d.workday);
         return { date: d0.date, weekday: d0.weekday, isSchoolDay: same.some(d => d.isSchoolDay), workday: same.some(d => d.workday),
           holiday: holidayDay ? holidayDay.holiday : (same.find(d => d.holiday) || {}).holiday || null,
-          lessons: same.flatMap(d => d.lessons), events };
+          lessons: same.flatMap(d => d.lessons), events: eventsOn.get(d0.date) || [] };
       });
     }
     const weekAllocs = own ? allAllocs.filter(a => a.classId === own.cls.id) : allAllocs;
@@ -5597,6 +5701,10 @@ const SAMPLE_DATA = {
     const yearCount = eventView ? days.reduce((n, d) => n + hits(d).events.length, 0) : days.reduce((n, d) => n + d.lessons.filter(l => !l.cancelledBy && lessonOk(l)).length, 0);
     const weekCount = eventView ? weeklyEvents.reduce((n, ev) => n + ev.placements.length, 0) : weekAllocs.filter(a => lessonParts(a).some(x => partOk(x, a))).length;
 
+    // The exports follow the filter in view.
+    const viewItem = filter ? { id: filterId, name: filterName } : { id: null, name: 'Escola' };
+    const noItem = !!filter && filterId == null;
+    const viewHint = !filter ? 'Aulas e eventos da escola' : eventView ? (filterId ? `Evento ${filterName}` : 'Todos os eventos') : `${filter.label} ${filterName}: aulas${ui.annualFilter === 'subject' ? '' : ' e eventos'}`;
     const kpi = (v, l, title) => h('div', { class: 'sy-stat', title }, h('strong', null, v), h('span', null, l));
     const toolbar = h('div', { class: 'cal-toolbar card' },
       h('div', { class: 'seg' }, [['all', 'Todos'], ...Object.entries(FILTERS).map(([k, f]) => [k, f.label])].map(([k, label]) =>
@@ -5606,9 +5714,12 @@ const SAMPLE_DATA = {
         : h('span', { class: 'muted' }, 'Nada neste ano letivo.')) : null,
       h('span', { class: 'spacer' }),
       menuButton('annual-export', 'Exportar', [
-        { label: 'Aulas do ano (JSON)', hint: filter ? `Aulas de ${filterName || 'eventos'}, dia a dia` : 'Todas as aulas da escola, dia a dia',
-          onClick: () => exportAnnual(sy, days.map(d => ({ ...d, lessons: d.lessons.filter(l => !hits(d) || hits(d).lessons.includes(l)) })), filter ? filterName : 'escola') },
-        { label: 'Imprimir', onClick: () => window.print() }]));
+        { label: `${eventView ? 'Eventos' : 'Aulas'} do ano (JSON)`, hint: `${viewHint}, dia a dia`, disabled: noItem,
+          // Inside a grouping subject, only the parts of the view.
+          onClick: () => exportAnnual(sy, days.map(d => ({ ...d, lessons: d.lessons.filter(l => !hits(d) || hits(d).lessons.includes(l))
+            .map(l => isFlex(l) && !partOk(l, l) ? { ...l, items: l.items.filter(x => partOk(x, l)) } : l) })), ui.annualFilter, viewItem) },
+        { label: 'Agenda do ano (ICS)', hint: `${viewHint}, para importar no Google Agenda, Outlook ou Apple`, disabled: noItem, onClick: () => exportIcs(sy, ui.annualFilter, viewItem) },
+        { label: 'Imprimir', hint: 'Os meses, como estão na tela', onClick: () => window.print() }]));
 
     // Totals of the view in the year, in a panel of their own above the months.
     const statsPanel = h('div', { class: 'card annual-stats' },
@@ -5617,6 +5728,7 @@ const SAMPLE_DATA = {
         kpi(yearCount, eventView ? 'eventos no ano' : 'aulas no ano'),
         kpi(weekCount, eventView ? 'eventos/semana' : 'aulas/semana'), kpi(offDays, 'dias sem aula', 'Dias úteis sem aula (feriados e recessos)')));
     const monthsCard = h('div', { class: 'months-card' },
+      h('h2', { class: 'print-title' }, `${!filter ? 'Escola' : eventView ? filterName : `${filter.label} ${filterName}`} · ${sy.name}`),
       statsPanel,
       h('div', { class: 'legend' },
         h('span', { style: { '--c': '#fff0dc' } }, !filter || byClass ? 'dia letivo (nº de aulas)' : eventView ? `com ${filterId ? filterName : 'evento'} (nº de eventos)` : `com ${filterName} (nº de aulas)`),
@@ -5784,19 +5896,24 @@ const SAMPLE_DATA = {
   }
 
   // Lessons of the year in the Calendário view (the school, a class, a teacher…), day by day, with their class.
-  function exportAnnual(sy, days, scope) {
-    download(`aulas-${slug(scope)}-${slug(sy.name)}.json`, {
+  function exportAnnual(sy, days, view, g) {
+    const events = eventItems(sy, view, g).flatMap(({ ev, start, end, dates }) => dates.map(date => ({
+      date, weekday: E.weekdayOfDate(date), start, end, eventId: ev.id, event: ev.name, room: ev.roomId ? nameOf(data.rooms, ev.roomId) : null,
+      classes: ev.classIds.map(id => nameOf(data.classes, id)), teachers: ev.teacherIds.map(id => nameOf(data.teachers, id)),
+    }))).sort((a, b) => a.date.localeCompare(b.date) || E.toMinutes(a.start) - E.toMinutes(b.start));
+    download(`${view === 'event' ? '' : 'aulas-'}${viewSlug(view, g)}-${slug(sy.name)}.json`, {
       exportedAt: new Date().toISOString(),
       schoolYear: { id: sy.id, name: sy.name, startDate: sy.startDate, endDate: sy.endDate },
-      view: ui.annualFilter, scope, schoolDays: days.filter(d => d.isSchoolDay).length,
+      view, scope: g.name, schoolDays: days.filter(d => d.isSchoolDay).length,
       totalLessons: days.reduce((n, d) => n + d.lessons.filter(l => !l.cancelledBy).length, 0),
       lessons: days.flatMap(d => d.lessons.map(l => ({
         date: d.date, weekday: d.weekday, start: l.timeSlot.start, end: l.timeSlot.end,
         classId: l.classId, class: nameOf(data.classes, l.classId),
         subjectId: l.subjectId, subject: nameOf(data.subjects, l.subjectId), teacherId: l.teacherId, teacher: l.teacherId ? nameOf(data.teachers, l.teacherId) : null,
-        ...(l.cancelledBy ? { cancelledBy: l.cancelledBy } : {}),
+        ...(l.cancelledBy ? { cancelledBy: l.cancelledBy } : {}), ...(l.teacherAway ? { teacherAwayAt: l.teacherAway } : {}),
         ...(isFlex(l) ? { items: l.items.map(i => ({ subjectId: i.subjectId, subject: nameOf(data.subjects, i.subjectId), teacherId: i.teacherId, teacher: i.teacherId ? nameOf(data.teachers, i.teacherId) : null })) } : {}),
       }))),
+      events,
     });
   }
 
